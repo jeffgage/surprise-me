@@ -13,6 +13,9 @@ license-files = ["LICENSE"]
 authors = [{ name = "Jeff Gage", email = "jeff@gage.org" }]
 dependencies = []
 
+[project.scripts]
+surprise = "surprise_me.cli:main"
+
 [build-system]
 requires = ["hatchling>=1.27"]
 build-backend = "hatchling.build"

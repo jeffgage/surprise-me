@@ -1,0 +1,5 @@
+{
+  "name": "surprise-me",
+  "owner": { "name": "Jeff Gage" },
+  "plugins": [{ "name": "surprise-me", "source": "./" }]
+}
