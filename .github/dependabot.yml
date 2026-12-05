@@ -1,0 +1,32 @@
+# SPDX-FileCopyrightText: 2026 Jeff Gage
+#
+# SPDX-License-Identifier: MIT
+
+# Weekly, grouped dependency updates. The cooldown waits a week after a
+# release before proposing it, so a compromised or broken release has time to
+# be noticed and yanked first.
+#
+# This is a shared file: practice modules add marked blocks to it.
+version: 2
+updates:
+  - package-ecosystem: uv
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      python:
+        patterns: ["*"]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: ci
+    groups:
+      github-actions:
+        patterns: ["*"]

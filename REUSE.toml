@@ -1,0 +1,11 @@
+version = 1
+
+# Files that cannot carry an SPDX comment header. Widen a pattern here only for
+# a genuinely header-incapable file class, never to quiet the linter: a pattern
+# broad enough to cover source files blinds the gate to a missing header.
+
+[[annotations]]
+path = ["**/*.md", "uv.lock", ".copier-answers.yml", "**/py.typed", "**/.gitkeep"]
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 Jeff Gage"
+SPDX-License-Identifier = "MIT"

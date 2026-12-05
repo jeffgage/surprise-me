@@ -1,0 +1,68 @@
+# SPDX-FileCopyrightText: 2026 Jeff Gage
+#
+# SPDX-License-Identifier: MIT
+
+# The local gate. CI runs this same file (`pre-commit run --all-files`), so a
+# check that passes here passes there. The local hooks run the project's own
+# tools through uv, at the versions pinned in uv.lock.
+#
+# This is a shared file: practice modules add marked blocks to it. Edit outside
+# the blocks freely; Copier merges your edits with template updates.
+default_install_hook_types: [pre-commit, commit-msg]
+
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: 3e8a8703264a2f4a69428a0aa4dcb512790b2c8c # frozen: v6.0.0
+    hooks:
+      - id: trailing-whitespace
+      - id: end-of-file-fixer
+      - id: check-yaml
+      - id: check-toml
+
+  - repo: local
+    hooks:
+      - id: ruff
+        name: ruff
+        entry: uv run --frozen ruff check --fix --force-exclude
+        language: system
+        types_or: [python, pyi]
+      - id: ruff-format
+        name: ruff format
+        entry: uv run --frozen ruff format --force-exclude
+        language: system
+        types_or: [python, pyi]
+      - id: mypy
+        name: mypy --strict
+        entry: uv run --frozen mypy
+        language: system
+        pass_filenames: false
+        types_or: [python, pyi]
+      - id: import-linter
+        name: import contracts
+        entry: uv run --frozen lint-imports
+        language: system
+        pass_filenames: false
+        types_or: [python, pyi, toml]
+      - id: pytest
+        name: unit tests
+        entry: uv run --frozen pytest -m "not integration" -q
+        language: system
+        pass_filenames: false
+        always_run: true
+      - id: reuse
+        name: licensing (reuse lint)
+        entry: uv run --frozen reuse lint
+        language: system
+        pass_filenames: false
+        always_run: true
+      - id: conflict-markers
+        name: conflict markers
+        entry: python3 .skeleton/bin/check_conflict_markers.py
+        language: system
+        pass_filenames: false
+        always_run: true
+      - id: dco-signoff
+        name: DCO sign-off
+        entry: python3 .skeleton/bin/check_signoff.py
+        language: system
+        stages: [commit-msg]

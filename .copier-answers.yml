@@ -1,0 +1,21 @@
+# Changes here will be overwritten by Copier. Never edit this file by hand:
+# change an answer with the adopt skill (.claude/skills/adopt/SKILL.md).
+_commit: v0.2.0
+_src_path: git@github.com:jeffgage/project-skeleton.git
+adr: false
+author_email: jeff@gage.org
+author_name: Jeff Gage
+complexity_review: false
+copyright_holder: Jeff Gage
+copyright_year: '2026'
+docs_site: false
+license: MIT
+mutation_testing: false
+package_name: surprise_me
+project_description: Surprise sketches for your software project, made by your coding
+    agent
+project_name: surprise-me
+python_version: '3.11'
+release: false
+security_review: false
+stack: python

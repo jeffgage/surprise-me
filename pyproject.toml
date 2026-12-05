@@ -1,0 +1,58 @@
+# SPDX-FileCopyrightText: 2026 Jeff Gage
+#
+# SPDX-License-Identifier: MIT
+
+[project]
+name = "surprise-me"
+version = "0.1.0"
+description = "Surprise sketches for your software project, made by your coding agent"
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Jeff Gage", email = "jeff@gage.org" }]
+dependencies = []
+
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[dependency-groups]
+dev = [
+    "import-linter>=2.15",
+    "mypy>=2.4",
+    "pre-commit>=4.7",
+    "pytest>=9.2",
+    "reuse[charset-normalizer]>=6.2",
+    "ruff>=0.17",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+
+[tool.mypy]
+strict = true
+files = ["src", "tests"]
+python_version = "3.11"
+
+[tool.pytest.ini_options]
+addopts = "-ra --strict-markers"
+testpaths = ["tests"]
+markers = [
+    "integration: may use the network or a paid service; excluded from the default gate",
+]
+
+# No import cycles between the package's top-level subpackages. Cheap to hold
+# from day one, expensive to restore once cycles exist.
+[tool.importlinter]
+root_package = "surprise_me"
+
+[[tool.importlinter.contracts]]
+name = "Top-level subpackages are acyclic"
+type = "acyclic_siblings"
+ancestors = ["surprise_me"]
+depth = 0

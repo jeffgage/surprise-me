@@ -1,0 +1,29 @@
+# SPDX-FileCopyrightText: 2026 Jeff Gage
+#
+# SPDX-License-Identifier: MIT
+
+# This is a shared file: practice modules add marked blocks to it.
+
+# Python and tooling
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Secrets never live in the repository
+.env
+.env.*
+*.pem
+*.key
+
+# Editors and the OS
+.DS_Store
+.idea/
+.vscode/
