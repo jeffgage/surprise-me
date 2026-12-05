@@ -9,3 +9,10 @@ path = ["**/*.md", "uv.lock", ".copier-answers.yml", "**/py.typed", "**/.gitkeep
 precedence = "aggregate"
 SPDX-FileCopyrightText = "2026 Jeff Gage"
 SPDX-License-Identifier = "MIT"
+
+# Plugin manifests: JSON has no comment syntax.
+[[annotations]]
+path = [".claude-plugin/*.json"]
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 Jeff Gage"
+SPDX-License-Identifier = "MIT"

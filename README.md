@@ -1,6 +1,78 @@
 # surprise-me
 
-Surprise sketches for your software project, made by your coding agent
+Serendipity for a software project. On a schedule, your coding agent spends about 30 minutes alone with the project and builds something you hadn't thought of. It works on its own branch in a throwaway git worktree and leaves a one-page reveal. Then you talk it over in the session that made it, and how it landed shapes the next surprise.
+
+Inspired by [Advent Agent](https://github.com/DeskMenace/Advent-Agent), with gifts swapped for project surprises. It's a Claude Code plugin: two skills plus a small stdlib-only Python helper.
+
+## Install
+
+```bash
+claude plugin marketplace add ~/src/surprise-me
+```
+
+```bash
+claude plugin install surprise-me@surprise-me
+```
+
+When the plugin is installed from a local folder, edits there apply to new sessions.
+
+## Use
+
+- **`/surprise-me:surprise [repo]`** makes one surprise. With no argument, it uses the repo of the current folder.
+- **`/surprise-me:surprise-review [n] [repo]`** talks over a surprise and records how it landed. In the session that made a surprise, just reply to it: the agent that built it knows why.
+- **A scheduled task** in the Claude desktop app can run `/surprise-me:surprise <repo>` every morning. Each run is a session in the sidebar, billed to the app's subscription. Scheduled tasks run while the app is open. If the app was closed when one was due, it runs at the next launch.
+
+## Where things go (in the target repo)
+
+| | |
+|---|---|
+| `.claude/worktrees/surprise-NN/` | the worktree, on branch `surprise/NN` from `main` |
+| `…/sketches/NN-slug/REVEAL.md` | the reveal, committed with the sketch |
+| `.claude/surprises/history.jsonl` | every surprise, reaction and discussion summary (append-only) |
+| `.claude/surprises/NN/` | the brief, a copy of the reveal, and the log of a headless run |
+| `.claude/surprises/config.json` | optional settings (below) |
+
+Both folders are added to the target's `.git/info/exclude` (local only), so they never show in `git status`. Nothing is pushed.
+
+## How a surprise is made
+
+1. `surprise start` creates the branch and worktree and writes a brief. The brief covers recent commits, proposed and recently changed ADRs, open GitHub issues, and every past surprise with its reaction and discussion.
+2. The agent follows [`skills/surprise/director.md`](skills/surprise/director.md). It browses [`skills/surprise/library/`](skills/surprise/library/INDEX.md) for kinds of surprise, reads a Particles memory store through its MCP tools if there is one (read-only), builds under `sketches/NN-slug/` and writes the reveal.
+3. `surprise finish` commits the sketch to `surprise/NN` with `--no-verify` (it's a sketch, so the target's full gate is skipped) and a DCO sign-off, then records the result.
+
+## Guardrails
+
+- **In a session:** the director's rules (stay in the worktree, don't commit or push, nothing that costs money or calls out, no writes to the memory store) plus the session's permission mode. The skill pre-approves the helper, `git -C` and the read-only Particles tools. Other tools follow the session's mode.
+- **Headless:** a strict allow-list. Everything else is denied (`--permission-prompts none`), and there's no commit, push, `gh`, network or Particles write tool. The run is stopped at `hardStopMinutes` and capped with `--max-budget-usd`.
+
+## The helper
+
+The skills call `python3 <plugin>/src/surprise_me/cli.py`. It needs Python 3.11 or newer and nothing else. In this repo, `uv run surprise …` works too. Every command takes `--target <repo>`; the default is the repo of the current folder, even from inside a worktree.
+
+```
+surprise start [--dry-run]     set up the next surprise (--dry-run prints the brief)
+surprise finish <n>            commit and record
+surprise run [--dry-run]       headless: start, a `claude -p` build, finish
+surprise list | show <n>
+surprise react <n> loved|interesting|meh|miss [note]
+surprise discussed <n>         discussion summary on stdin
+surprise clean <n>             remove the worktree; the branch stays
+```
+
+`surprise run` bills your subscription by default. It hides `ANTHROPIC_API_KEY` from the agent and refuses to start if the `claude` CLI has no subscription login (run `claude auth login` once). Set `"billing": "api-key"` to use the key instead. When it finishes, it prints how to resume the agent that made the surprise.
+
+## Settings (`<target>/.claude/surprises/config.json`)
+
+| key | default | meaning |
+|---|---|---|
+| `baseBranch` | `main` | where surprises branch from |
+| `minutes` | 30 | the time budget the brief gives |
+| `hardStopMinutes` | 45 | headless only: hard stop |
+| `usdCap` | 5 | headless only: `--max-budget-usd` (an estimate on a subscription) |
+| `model` | `null` | headless only: `--model` |
+| `billing` | `subscription` | headless only: `subscription` or `api-key` |
+| `webResearch` | false | allow WebSearch/WebFetch |
+| `notify` | true | headless only: macOS notification when done |
 
 ## Development
 
@@ -10,9 +82,7 @@ uv run pre-commit install
 uv run pre-commit run --all-files
 ```
 
-Commit with `git commit -s`. See [AGENTS.md](AGENTS.md) for how work is done
-here, and [docs/practices.md](docs/practices.md) for which practices the
-project has adopted.
+Commit with `git commit -s`. See [AGENTS.md](AGENTS.md) for how work is done here, and [docs/practices.md](docs/practices.md) for which practices the project has adopted. The project was started from [project-skeleton](https://github.com/jeffgage/project-skeleton).
 
 ## License
 

@@ -1,0 +1,7 @@
+{
+  "name": "surprise-me",
+  "version": "0.1.0",
+  "description": "Surprise sketches for your software project: your coding agent builds something you hadn't thought of in a throwaway worktree, then you talk it over.",
+  "author": { "name": "Jeff Gage" },
+  "license": "MIT"
+}
