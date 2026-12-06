@@ -29,7 +29,9 @@ A scheduled run is unattended, so nobody is there to answer a permission prompt.
 - **Approval: Auto.** The default, Manual, stops the run at its first Bash command that isn't pre-approved (building and trying the sketch needs more than the helper and `git -C`), and the prompt goes unanswered. Auto lets the run finish while still refusing risky actions. Bypass works too, but nothing then checks what the run does.
 - **Worktree: on.** Each run then gets its own checkout of the task's folder, so it never touches a checkout you or another session are using.
 
-A task created from a session in Auto mode may already be saved in Auto. Check both settings after creating the task, because neither is stored in the task's prompt.
+- **Model: Default, or a model that has Auto.** The dropdown next to Approval picks the model. Default follows the app's default model, so runs change when that default does. If you pick a specific model, make sure it supports Auto: on a model without it, a task saved in Auto runs in a lower mode and may stop to ask.
+
+A task created from a session in Auto mode may already be saved in Auto. Check these settings after creating the task, because none of them is stored in the task's prompt.
 
 ## Where things go (in the target repo)
 
