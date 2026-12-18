@@ -102,7 +102,7 @@ uv run pre-commit install
 uv run pre-commit run --all-files
 ```
 
-Commit with `git commit -s`. See [AGENTS.md](AGENTS.md) for how work is done here, and [docs/practices.md](docs/practices.md) for which practices the project has adopted. The project was rendered from project-skeleton, a template that isn't public yet. Until it is, the `adopt` and `checkup` skills under `.claude/skills/` and the scripts in `.skeleton/` only work for the maintainer; contributors can ignore them.
+Commit with `git commit -s`. [CONTRIBUTING.md](CONTRIBUTING.md) says how to send a change, and [SECURITY.md](SECURITY.md) says what the tool does on your machine and how to report a vulnerability. See [AGENTS.md](AGENTS.md) for how work is done here, and [docs/practices.md](docs/practices.md) for which practices the project has adopted. The project was rendered from project-skeleton, a template that isn't public yet. Until it is, the `adopt` and `checkup` skills under `.claude/skills/` and the scripts in `.skeleton/` only work for the maintainer; contributors can ignore them.
 
 ## License
 
