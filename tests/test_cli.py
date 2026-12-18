@@ -172,6 +172,30 @@ def test_the_reveal_is_found_in_its_sketch_folder_or_at_the_root(tmp_path: Path)
     assert cli.find_reveal(tmp_path, "02") == sketch
 
 
+def test_the_time_budget_can_be_set_for_one_surprise(
+    repo: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert cli.main(["start", "--dry-run", "--target", str(repo)]) == 0
+    assert "a budget of 30 minutes at most" in capsys.readouterr().out
+    assert cli.main(["start", "--dry-run", "--minutes", "10", "--target", str(repo)]) == 0
+    assert "a budget of 10 minutes at most" in capsys.readouterr().out
+    assert cli.main(["run", "--dry-run", "--minutes", "10", "--target", str(repo)]) == 0
+    assert "a budget of 10 minutes at most; the run is stopped at 45" in capsys.readouterr().out
+
+
+def test_a_time_budget_that_makes_no_sense_is_refused(
+    repo: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert cli.main(["start", "--minutes", "0", "--target", str(repo)]) == 1
+    assert "above zero" in capsys.readouterr().err
+    # A headless run is stopped at hardStopMinutes, so a longer budget could never be used.
+    assert cli.main(["run", "--minutes", "60", "--target", str(repo)]) == 1
+    assert "hardStopMinutes" in capsys.readouterr().err
+    assert not (repo / ".claude").exists()  # nothing was set up
+    with pytest.raises(cli.SurpriseError):
+        cli.set_budget({**cli.DEFAULTS, "minutes": "ten"})
+
+
 def test_config_overrides_the_defaults(repo: Path) -> None:
     state = repo / ".claude" / "surprises"
     state.mkdir(parents=True)

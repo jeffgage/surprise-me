@@ -9,6 +9,7 @@ headless with ``claude -p`` or ``codex exec``. State lives in the target reposit
 ``.claude/surprises/``, and each surprise gets a worktree in ``.claude/worktrees/``.
 
   surprise start  [--dry-run]           set up the next surprise (--dry-run prints the brief)
+                  [--minutes N]         this surprise's time budget (also on `run`)
   surprise finish <n>                   commit the sketch to its branch, record the result
   surprise run    [--dry-run]           headless build (default: claude, or --agent codex)
   surprise list                         past surprises, reactions and discussions
@@ -200,6 +201,21 @@ def load_context(given: str | None) -> Context:
     return ctx
 
 
+def set_budget(cfg: dict[str, Any], minutes: float | None = None, headless: bool = False) -> None:
+    """Apply a one-run time budget, if given, and refuse a budget that makes no sense."""
+    if minutes is not None:
+        cfg["minutes"] = minutes
+    budget = cfg["minutes"]
+    if isinstance(budget, bool) or not isinstance(budget, int | float) or budget <= 0:
+        raise SurpriseError('The time budget ("minutes") must be a number above zero.')
+    if headless and budget > cfg["hardStopMinutes"]:
+        raise SurpriseError(
+            f"The time budget ({budget:g} min) is above hardStopMinutes "
+            f"({cfg['hardStopMinutes']:g}), where a headless run is stopped. Raise "
+            "hardStopMinutes in .claude/surprises/config.json or ask for less time."
+        )
+
+
 def ensure_excluded(target: Path) -> None:
     """Keep surprise state and worktrees out of the target's git status (.git/info/exclude)."""
     missing = [
@@ -339,12 +355,13 @@ def build_brief(ctx: Context, n: int, worktree: Path, base_sha: str, mode: str) 
     )
     if mode == "cli":
         lines.append(
-            f"- **Time:** about {cfg['minutes']} minutes; the run is stopped at "
-            f"{cfg['hardStopMinutes']}. Started {started}. Check the time with `date`."
+            f"- **Time:** a budget of {cfg['minutes']:g} minutes at most; the run is stopped at "
+            f"{cfg['hardStopMinutes']:g}. Started {started}. Check the time with `date`."
         )
     else:
         lines.append(
-            f"- **Time:** about {cfg['minutes']} minutes. Nothing stops you, so keep to it. "
+            f"- **Time:** a budget of {cfg['minutes']:g} minutes at most. Nothing stops you, "
+            "so keep to it. "
             f"Started {started}. Check the time with `date`."
         )
     lines.append(
@@ -761,7 +778,8 @@ def run(ctx: Context, agent: str = "claude") -> int:
         cap = ", no USD cap"
     print(f"Surprise {s.sid}: making it in {s.worktree}")
     print(
-        f"  about {cfg['minutes']} min, stopped at {cfg['hardStopMinutes']}{cap}. Log: {log_file}",
+        f"  budget {cfg['minutes']:g} min, stopped at {cfg['hardStopMinutes']:g}{cap}. "
+        f"Log: {log_file}",
         flush=True,
     )
     result = launch(args, s.worktree, env, log_file, cfg["hardStopMinutes"])
@@ -879,6 +897,9 @@ def parser() -> argparse.ArgumentParser:
         build = sub.add_parser(name, parents=[common])
         build.add_argument("--dry-run", action="store_true")
         build.add_argument("--agent", choices=("claude", "codex"), default="claude")
+        build.add_argument(
+            "--minutes", type=float, help="time budget for this surprise (default: config, or 30)"
+        )
     sub.add_parser("list", parents=[common])
     for name in ("finish", "show", "discussed", "clean"):
         sub.add_parser(name, parents=[common]).add_argument("n")
@@ -893,6 +914,8 @@ def main(argv: list[str] | None = None) -> int:
     args = parser().parse_args(argv)
     try:
         ctx = load_context(args.target)
+        if args.command in ("start", "run"):
+            set_budget(ctx.cfg, args.minutes, headless=args.command == "run")
         if args.command == "start":
             if args.dry_run:
                 print(preview(ctx), end="")
