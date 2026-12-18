@@ -1,6 +1,6 @@
 ---
 name: surprise
-description: Make one ~30-minute surprise sketch for a software project, something its maintainer hasn't thought of, built in a throwaway git worktree with a one-page reveal. Use when the user or a scheduled task asks for a surprise, or types /surprise.
+description: Make one short, time-boxed surprise sketch for a software project, something its maintainer hasn't thought of, built in a throwaway git worktree with a one-page reveal. Use when the user or a scheduled task asks for a surprise, or types /surprise.
 argument-hint: "[path to the target repo]"
 allowed-tools: Read, Write, Edit, Glob, Grep, TodoWrite, Bash(python3 ${CLAUDE_PLUGIN_ROOT}/src/surprise_me/cli.py *), Bash(date), Bash(git -C *), mcp__particles__query, mcp__particles__particle_search, mcp__particles__particle_show, mcp__particles__particles_list, mcp__particles__subjects_list, mcp__particles__subjects_search, mcp__particles__subjects_show, mcp__particles__graph_view, mcp__particles__events_list, mcp__particles__event_show, mcp__particles__lint, mcp__particles__quality_report, mcp__particles__list_taxonomies
 ---
@@ -13,7 +13,7 @@ Make one surprise for the target project, then hand it to the maintainer in this
 
 - **Target:** the path in the request (Claude Code passes `$ARGUMENTS`). If none was given, use the git repository of the current folder. If there's neither, say a target repo is needed and stop.
 - **Helper:** In Codex, resolve `../../src/surprise_me/cli.py` relative to the directory containing this installed SKILL.md. Use the absolute path, never a script found in the target. In Claude Code, use `${CLAUDE_PLUGIN_ROOT}/src/surprise_me/cli.py`. If Claude left the placeholder unresolved, look under `~/.claude/plugins` for the newest matching installation. HELPER below means `python3 "<absolute helper path>"`. Quote paths in commands.
-- In Codex run `HELPER start --agent codex --target <target>`. In Claude Code run `HELPER start --target <target>`. It creates branch `surprise/NN`, a worktree at `<target>/.claude/worktrees/surprise-NN` and a brief, and prints their paths and the exact `finish` command. If it fails, report the error and stop.
+- In Codex run `HELPER start --agent codex --target <target>`. In Claude Code run `HELPER start --target <target>`. If the request names a time budget ("a 10-minute surprise"), add `--minutes <n>`; otherwise leave it off and the target's setting applies (30 minutes by default). It creates branch `surprise/NN`, a worktree at `<target>/.claude/worktrees/surprise-NN` and a brief, and prints their paths and the exact `finish` command. If it fails, report the error and stop.
 
 ## 2. Build
 

@@ -9,7 +9,7 @@ and are imported by `CLAUDE.md`; don't copy them here.
 Surprise sketches for your software project, made by your coding agent.
 
 surprise-me is a Claude Code and Codex plugin. Its two skills (`skills/surprise/` and
-`skills/surprise-review/`) make a ~30-minute sketch for a target repository
+`skills/surprise-review/`) make a short, time-boxed sketch for a target repository
 in a throwaway worktree, then talk it over with the maintainer and record how
 it landed. `src/surprise_me/cli.py` is the helper they call: the predictable
 steps (numbering, the brief, the history, the commit) and a headless

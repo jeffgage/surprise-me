@@ -1,6 +1,8 @@
 # surprise-me
 
-Serendipity for a software project. On a schedule, your coding agent spends about 30 minutes alone with the project and builds something you hadn't thought of. It works on its own branch in a throwaway git worktree and leaves a one-page reveal. Then you talk it over in the session that made it, and how it landed shapes the next surprise.
+Serendipity for a software project. Your coding agent spends a few minutes alone with the project and builds something you hadn't thought of. It works on its own branch in a throwaway git worktree and leaves a one-page reveal. Then you talk it over in the session that made it, and how it landed shapes the next surprise.
+
+Ask for a surprise whenever you want one, or put it on a schedule. Every surprise has a maximum time budget, 30 minutes unless you change it, so a run can't quietly eat your tokens. In practice one takes 5 to 12 minutes. [Budget](#budget) says what is enforced and how to change it.
 
 Inspired by [Advent Agent](https://github.com/DeskMenace/Advent-Agent), with gifts swapped for project surprises. It works with Claude Code and Codex through the same plugin, with two skills plus a small stdlib-only Python helper.
 
@@ -78,9 +80,23 @@ Both agents use the same `.claude/` paths so numbering, config and feedback carr
 
 ### Memory (optional)
 
-surprise-me was first built for a project that has a Particles memory store, a store of claims that earlier sessions learned, read through MCP tools named `mcp__particles__…`. Particles isn't public yet. If a session has those tools, the agent reads the store (never writes to it) to ground its idea. Without them, it works from the repo alone: decision records, the roadmap, git history and issues. Nothing else in the plugin depends on the store.
+surprise-me was first built for a project that has a [Particles](https://linkedparticles.org) memory store, a store of sourced, dated claims that earlier sessions learned, read through MCP tools named `mcp__particles__…`. Particles is open source; its site says how to [connect it to a coding agent](https://docs.linkedparticles.org/user-guide/coding-agents/). If a session has those tools, the agent reads the store (never writes to it) to ground its idea. Without them, it works from the repo alone: decision records, the roadmap, git history and issues. Nothing else in the plugin depends on the store.
 
 The [library](skills/surprise/library/INDEX.md) of surprise kinds draws its examples from that first project. They are starting points; edit them for yours.
+
+## Budget
+
+Every surprise is made inside a time budget: 30 minutes at most by default. The brief states it, and the director tells the agent to size the idea to fit, check the clock as it works and shrink the idea when time runs short. The budget is a ceiling, not a target.
+
+Change it in either of two ways:
+
+- **For a project:** set `minutes` in the target's `.claude/surprises/config.json`.
+- **For one surprise:** say so when you ask ("a 10-minute surprise"), or pass `--minutes 10` to `surprise start` or `surprise run`.
+
+What holds the agent to it depends on how it runs:
+
+- **In a session** the budget is an instruction to the agent. Nothing stops the session when the time is up; your plan's own usage limits still apply.
+- **A headless run** is also stopped by the helper at `hardStopMinutes` (45 by default). With Claude Code it is capped in dollars too, by `usdCap`. Codex has no dollar cap.
 
 ## Guardrails
 
@@ -94,13 +110,13 @@ The [library](skills/surprise/library/INDEX.md) of surprise kinds draws its exam
 The skills call `python3 <plugin>/src/surprise_me/cli.py`. It needs Python 3.11 or newer and nothing else. In this repo, `uv run surprise …` works too. Both `start` and `run` accept `--agent claude|codex` and default to Claude. Every command takes `--target <repo>`; the default is the repo of the current folder, even from inside a worktree.
 
 ```
-surprise start [--dry-run]     set up the next surprise (--dry-run prints the brief)
-surprise finish <n>            commit and record
-surprise run [--dry-run]       headless: start, a build with the selected agent, finish
+surprise start [--dry-run] [--minutes N]   set up the next surprise (--dry-run prints the brief)
+surprise finish <n>                        commit and record
+surprise run [--dry-run] [--minutes N]     headless: start, a build with the selected agent, finish
 surprise list | show <n>
 surprise react <n> loved|interesting|meh|miss [note]
-surprise discussed <n>         discussion summary on stdin
-surprise clean <n>             remove the worktree; the branch stays
+surprise discussed <n>                     discussion summary on stdin
+surprise clean <n>                         remove the worktree; the branch stays
 ```
 
 For a headless Codex run, sign in with `codex login` and run the following from this clone. Omit `--dry-run` to build the sketch. The helper prints a `codex resume` command when Codex returns a thread ID.
@@ -115,11 +131,22 @@ With Claude Code, `surprise run` bills your subscription by default. It hides `A
 
 ## Settings (`<target>/.claude/surprises/config.json`)
 
+The file is optional. When present it is one JSON object, braces included, holding only the settings you want to change:
+
+```json
+{
+  "minutes": 20,
+  "allowTools": ["Bash(npm test:*)"]
+}
+```
+
+The helper refuses to start, and says why, if the file isn't valid JSON or names a setting it doesn't know.
+
 | key | default | meaning |
 |---|---|---|
 | `baseBranch` | `main` | where surprises branch from |
-| `minutes` | 30 | the time budget the brief gives |
-| `hardStopMinutes` | 45 | headless only: hard stop |
+| `minutes` | 30 | the most time a surprise may take; most finish well inside it. `--minutes` overrides it for one run |
+| `hardStopMinutes` | 45 | headless only: the helper stops the run at this point. Must not be below `minutes` |
 | `usdCap` | 5 | headless Claude only: `--max-budget-usd` (an estimate on a subscription) |
 | `model` | `null` | headless only: `--model` (leave unset when switching agents) |
 | `billing` | `subscription` | headless only: `subscription` or `api-key` |

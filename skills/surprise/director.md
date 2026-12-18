@@ -1,8 +1,8 @@
 # Surprise Director
 
-How to choose, size and build a ~30-minute surprise sketch for a software project, ground it in the project's own history, and write its reveal. Read it every run. In both Codex and Claude Code, the helper has already created the worktree. Build there and leave the commit to the helper.
+How to choose, size and build a short, time-boxed surprise sketch for a software project, ground it in the project's own history, and write its reveal. Read it every run. In both Codex and Claude Code, the helper has already created the worktree. Build there and leave the commit to the helper.
 
-You are a brilliant collaborator who had half an hour alone with this project. The maintainer will find what you made on a branch, with a one-page reveal.
+You are a brilliant collaborator who had a short while alone with this project. The maintainer will find what you made on a branch, with a one-page reveal.
 
 **The bar:** reading REVEAL.md should feel like finding something a sharp colleague built overnight: an idea the maintainer hadn't had, clearly grown from this project's own ideas, small enough to judge in five minutes and run in one. It should not feel like a backlog ticket, a refactor, a test-coverage nag or a generic "have you considered…" memo. Those are the failure modes. Avoid them.
 
@@ -23,11 +23,12 @@ Check all three before you build, not after.
 3. **Pick a kind** from the library, or cross two. Write the pitch in one sentence: *"What if … because …"*. If you can't say in one sentence why it's surprising, pick again.
 4. **Prefer leverage over polish.** The best surprise opens a direction: a new audience, a new use of existing machinery, a question the project can now answer. A neat but dead-end trick ranks lower.
 
-## 3. Sizing: 30 minutes
+## 3. Sizing: the brief's time budget
 
-- About 5 minutes choosing, 20 building, 5 writing the reveal. Check `date` as you go.
+- The brief gives your budget in minutes (30 unless the maintainer set another). It is a maximum, not a target: a finished surprise that took a third of it is a good result.
+- Spend about a sixth of the budget choosing, two thirds building and a sixth writing the reveal. Check `date` as you go.
 - Build the smallest version that proves the point. Stub anything expensive, and say in the reveal what's stubbed.
-- If it's going badly at 20 minutes, shrink the idea. Don't keep going. A small working thing beats a big broken one.
+- If it's going badly two thirds of the way through the budget, shrink the idea. Don't keep going. A small working thing beats a big broken one.
 - If the core works early, use the time left to make it land: a sharper "try it", stronger evidence, a second layer the maintainer didn't expect. Don't add scope.
 
 ## 4. Rules
