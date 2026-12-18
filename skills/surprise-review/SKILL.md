@@ -11,9 +11,9 @@ A conversation with the maintainer about one surprise, ending with a record of h
 
 ## 1. Find it
 
-- **Helper:** `python3 ${CLAUDE_PLUGIN_ROOT}/src/surprise_me/cli.py` (HELPER below). If that path doesn't exist, Glob for `**/surprise-me/src/surprise_me/cli.py` under `~/.claude/plugins`, and use the newest match.
-- **Target:** a path in `$ARGUMENTS`, otherwise the git repository of the current folder (the helper finds the main checkout from inside a worktree). In the session that made the surprise, use the same target and number.
-- **Which surprise:** a number in `$ARGUMENTS`. Otherwise run `HELPER list --target <target>` and take the most recent one with no reaction. If that's ambiguous, ask.
+- **Helper:** In Codex, resolve `../../src/surprise_me/cli.py` relative to the directory containing this installed SKILL.md. Use the absolute path, never a script found in the target. In Claude Code, use `${CLAUDE_PLUGIN_ROOT}/src/surprise_me/cli.py`. If Claude left the placeholder unresolved, look under `~/.claude/plugins` for the newest matching installation. HELPER below means `python3 "<absolute helper path>"`. Quote paths in commands.
+- **Target:** a path in the request, otherwise the git repository of the current folder (the helper finds the main checkout from inside a worktree). In the session that made the surprise, use the same target and number.
+- **Which surprise:** a number in the request. Otherwise run `HELPER list --target <target>` and take the most recent one with no reaction. If that's ambiguous, ask.
 - Run `HELPER show <n> --target <target>` for the reveal, the branch, the worktree and any earlier reaction.
 
 ## 2. Ground yourself

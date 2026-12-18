@@ -4,13 +4,13 @@
 
 """surprise-me: the helper behind the plugin's skills, and a headless fallback.
 
-The /surprise-me:surprise skill uses ``start`` and ``finish``; ``run`` builds a surprise
-headless with ``claude -p``. State lives in the target repository, under
+The surprise skill uses ``start`` and ``finish``; ``run`` builds a surprise
+headless with ``claude -p`` or ``codex exec``. State lives in the target repository, under
 ``.claude/surprises/``, and each surprise gets a worktree in ``.claude/worktrees/``.
 
   surprise start  [--dry-run]           set up the next surprise (--dry-run prints the brief)
   surprise finish <n>                   commit the sketch to its branch, record the result
-  surprise run    [--dry-run]           headless: start, a `claude -p` build, finish
+  surprise run    [--dry-run]           headless build (default: claude, or --agent codex)
   surprise list                         past surprises, reactions and discussions
   surprise show   <n>                   a reveal, and where its branch and session are
   surprise react  <n> <reaction> [note]  reaction: loved | interesting | meh | miss
@@ -29,6 +29,7 @@ import argparse
 import json
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -359,7 +360,7 @@ def build_brief(ctx: Context, n: int, worktree: Path, base_sha: str, mode: str) 
         "project, and this worktree is not one. If it has none, work from the repo."
     )
     lines.append(
-        "- **Web:** WebSearch and WebFetch are fine, for reading only."
+        "- **Web:** Web searches and fetches are fine, for reading only."
         if cfg["webResearch"]
         else "- **Web:** none. Work from the repo, and the memory store if there is one."
     )
@@ -414,7 +415,7 @@ def preview(ctx: Context, mode: str = "session") -> str:
     return build_brief(ctx, n, ctx.worktree(n), base_sha, mode)
 
 
-def start(ctx: Context, mode: str = "session") -> Started:
+def start(ctx: Context, mode: str = "session", agent: str = "claude") -> Started:
     n = next_number(ctx)
     sid = pad(n)
     worktree = ctx.worktree(n)
@@ -437,7 +438,9 @@ def start(ctx: Context, mode: str = "session") -> Started:
         ctx.target, "worktree", "add", "--quiet", "-b", branch, str(worktree), ctx.cfg["baseBranch"]
     )
     session: dict[str, str | None] = {}
-    if mode == "session":
+    if mode == "session" and agent == "codex":
+        session = {"sessionId": os.environ.get("CODEX_THREAD_ID")}
+    elif mode == "session":
         session = {
             "sessionId": os.environ.get("CLAUDE_CODE_SESSION_ID"),
             "hostSessionId": os.environ.get("CLAUDE_CODE_HOST_SESSION_ID"),
@@ -451,6 +454,7 @@ def start(ctx: Context, mode: str = "session") -> Started:
         base=base_sha,
         status="running",
         mode=mode,
+        agent=agent,
         **session,
     )
     return Started(n, worktree, branch, base_sha, brief_file)
@@ -493,10 +497,15 @@ def finish(ctx: Context, n_text: str, reason: str | None = None, **fields: Any) 
     commit: str | None = h.get("commit")
     if git(worktree, "status", "--porcelain"):
         # A sketch branch, never pushed: skip the repo's pre-commit gate, keep a DCO sign-off.
+        author = (
+            "Codex <noreply@openai.com>"
+            if h.get("agent") == "codex"
+            else "Claude <noreply@anthropic.com>"
+        )
         message = (
             f"Surprise {sid}: {meta.get('title', 'untitled sketch')}\n\n"
             "Made by surprise-me in a throwaway worktree. A sketch: not reviewed, "
-            "not for merging as is.\n\nCo-Authored-By: Claude <noreply@anthropic.com>"
+            f"not for merging as is.\n\nCo-Authored-By: {author}"
         )
         git(worktree, "add", "-A")
         git(worktree, "commit", "--quiet", "--no-verify", "-s", "-m", message)
@@ -537,7 +546,11 @@ def finish(ctx: Context, n_text: str, reason: str | None = None, **fields: Any) 
 
 
 def describe_event(event: Entry) -> list[str]:
-    """Progress lines for one stream-json event from `claude -p` (top-level agent only)."""
+    """Progress lines for one Claude or Codex JSON event (top-level agent only)."""
+    if event.get("type") == "item.started":
+        item = event.get("item") or {}
+        if item.get("type") == "command_execution":
+            return [f"  · {' '.join(item.get('command', '').split())[:90]}"]
     if event.get("type") == "system" and event.get("subtype") == "init":
         source = event.get("apiKeySource")
         auth = "subscription" if source in (None, "none") else source
@@ -569,6 +582,7 @@ class RunResult:
     is_error: bool = False
     cost: float | None = None
     error: str | None = None
+    thread_id: str | None = None
 
 
 def launch(
@@ -576,7 +590,8 @@ def launch(
 ) -> RunResult:
     try:
         proc = subprocess.Popen(
-            ["claude", *args],
+            args,
+            stdin=subprocess.DEVNULL,
             cwd=cwd,
             env=env,
             stdout=subprocess.PIPE,
@@ -596,6 +611,7 @@ def launch(
     timer.daemon = True
     timer.start()
     result: Entry | None = None
+    thread_id = None
     assert proc.stdout is not None
     with log_file.open("w") as log:
         for line in proc.stdout:
@@ -604,6 +620,12 @@ def launch(
                 event = json.loads(line)
             except json.JSONDecodeError:
                 continue
+            if not isinstance(event, dict):
+                continue
+            if event.get("type") == "thread.started":
+                thread_id = event.get("thread_id")
+            if event.get("type") == "turn.failed":
+                result = {"is_error": True, "subtype": str(event.get("error") or "turn failed")}
             if event.get("type") == "result" and not event.get("parent_tool_use_id"):
                 result = event
             for progress in describe_event(event):
@@ -613,6 +635,7 @@ def launch(
     is_error = code != 0 or bool(result and result.get("is_error"))
     return RunResult(
         code=code,
+        thread_id=thread_id,
         timed_out=timed_out.is_set(),
         is_error=is_error,
         cost=result.get("total_cost_usd") if result else None,
@@ -638,8 +661,7 @@ def cli_logged_in(env: dict[str, str]) -> bool:
         return False
 
 
-def run(ctx: Context) -> int:
-    cfg = ctx.cfg
+def claude_env(cfg: dict[str, Any]) -> dict[str, str]:
     env = dict(os.environ)
     if cfg["billing"] != "api-key":
         env = subscription_env()
@@ -651,17 +673,14 @@ def run(ctx: Context) -> int:
                 ".claude/surprises/config.json to use ANTHROPIC_API_KEY."
             )
 
-    tools = headless_tools(cfg)
-    s = start(ctx, mode="cli")
-    session_id = str(uuid.uuid4())
-    record(ctx, type="surprise", n=s.n, sessionId=session_id)
-    prompt = (
-        f"Read {s.brief_file} and follow {DIRECTOR}. Work in the current folder, which is the "
-        "worktree. Nobody is watching this run: don't ask questions, decide and note your "
-        "assumptions in the reveal."
-    )
+    return env
+
+
+def claude_command(
+    cfg: dict[str, Any], s: Started, prompt: str, session_id: str, tools: list[str]
+) -> list[str]:
     args = [
-        "-p", prompt, "--output-format", "stream-json", "--verbose",
+        "claude", "-p", prompt, "--output-format", "stream-json", "--verbose",
         "--session-id", session_id, "--name", f"surprise {s.sid}",
         "--add-dir", str(SKILL_DIR), "--add-dir", str(s.folder),
         "--permission-mode", "acceptEdits", "--permission-prompts", "none",
@@ -669,11 +688,75 @@ def run(ctx: Context) -> int:
     ]  # fmt: skip
     if cfg["usdCap"]:
         args += ["--max-budget-usd", str(cfg["usdCap"])]
+    return args
+
+
+def resume_command(worktree: Path, agent: str, session_id: str) -> str:
+    resume = "codex resume" if agent == "codex" else "claude --resume"
+    return f"cd {shlex.quote(str(worktree))} && {resume} {shlex.quote(session_id)}"
+
+
+def run(ctx: Context, agent: str = "claude") -> int:
+    cfg = ctx.cfg
+    if agent == "codex":
+        if not shutil.which("codex"):
+            raise SurpriseError("Install the Codex CLI and run `codex login` first.")
+        env = dict(os.environ)
+        if cfg["billing"] != "api-key":
+            for key in ("CODEX_API_KEY", "OPENAI_API_KEY"):
+                env.pop(key, None)
+            try:
+                login = subprocess.run(
+                    ["codex", "login", "status"],
+                    env=env,
+                    capture_output=True,
+                    text=True,
+                    timeout=20,
+                )
+            except (OSError, subprocess.TimeoutExpired) as err:
+                raise SurpriseError(f"Could not check Codex login: {err}") from err
+            if login.returncode or not re.search(
+                r"logged in (?:using|with) chatgpt\b", login.stdout + login.stderr, re.I
+            ):
+                raise SurpriseError("Sign in to Codex with ChatGPT using `codex login` first.")
+    else:
+        env = claude_env(cfg)
+        tools = headless_tools(cfg)  # validate before allocating a worktree
+
+    s = start(ctx, mode="cli", agent=agent)
+    prompt = (
+        f"Read {s.brief_file} and follow {DIRECTOR}. Work in the current folder, which is the "
+        "worktree. Nobody is watching this run: don't ask questions, decide and note your "
+        "assumptions in the reveal. The helper handles setup and finish. Do not start another run."
+    )
+    session_id = None
+    if agent == "codex":
+        search = "live" if cfg["webResearch"] else "disabled"
+        args = [
+            "codex",
+            "exec",
+            "--json",
+            "--sandbox",
+            "workspace-write",
+            "-c",
+            'approval_policy="never"',
+            "-c",
+            "sandbox_workspace_write.network_access=false",
+            "-c",
+            f'web_search="{search}"',
+            prompt,
+        ]
+    else:
+        session_id = str(uuid.uuid4())
+        record(ctx, type="surprise", n=s.n, sessionId=session_id)
+        args = claude_command(cfg, s, prompt, session_id, tools)
     if cfg["model"]:
         args += ["--model", str(cfg["model"])]
 
     log_file = s.folder / "run.jsonl"
     cap = f", capped at ${cfg['usdCap']} (estimated)" if cfg["usdCap"] else ""
+    if agent == "codex":
+        cap = ", no USD cap"
     print(f"Surprise {s.sid}: making it in {s.worktree}")
     print(
         f"  about {cfg['minutes']} min, stopped at {cfg['hardStopMinutes']}{cap}. Log: {log_file}",
@@ -685,11 +768,16 @@ def run(ctx: Context) -> int:
         reason = f"stopped at {cfg['hardStopMinutes']} min"
     elif result.error or result.is_error:
         reason = result.error or f"agent exited with {result.code}"
+    if agent == "codex" and result.thread_id:
+        session_id = result.thread_id
+        record(ctx, type="surprise", n=s.n, sessionId=session_id)
     done = finish(ctx, str(s.n), reason=reason, costUsd=result.cost)
 
     print("\nTalk it over with the agent that made it:")
-    print(f"  cd {s.worktree} && claude --resume {session_id}")
-    print(f"or in any session: /surprise-me:surprise-review {s.n}")
+    if session_id:
+        print(f"  {resume_command(s.worktree, agent, session_id)}")
+    review = "$surprise-me:surprise-review" if agent == "codex" else "/surprise-me:surprise-review"
+    print(f"In a new session: {review} {s.n}")
     if cfg["notify"] and sys.platform == "darwin":
         what = "A surprise is ready" if done.ok else "The surprise did not finish"
         quiet(
@@ -735,7 +823,8 @@ def show(ctx: Context, n_text: str) -> None:
     at = f" @ {h['commit']}" if h.get("commit") else ""
     print(f"Branch {h['branch']}{at} (from {h.get('base')}) · worktree {where}")
     if h.get("mode") == "cli" and h.get("sessionId"):
-        print(f"Made by a headless run: cd {worktree} && claude --resume {h['sessionId']}")
+        resume = resume_command(worktree, h.get("agent", "claude"), h["sessionId"])
+        print(f"Made by a headless run: {resume}")
     if h.get("mode") == "session" and h.get("hostSessionId"):
         print(f"Made in desktop session {h['hostSessionId']}")
     if h.get("reaction"):
@@ -785,7 +874,9 @@ def parser() -> argparse.ArgumentParser:
     )
     sub = p.add_subparsers(dest="command", required=True)
     for name in ("start", "run"):
-        sub.add_parser(name, parents=[common]).add_argument("--dry-run", action="store_true")
+        build = sub.add_parser(name, parents=[common])
+        build.add_argument("--dry-run", action="store_true")
+        build.add_argument("--agent", choices=("claude", "codex"), default="claude")
     sub.add_parser("list", parents=[common])
     for name in ("finish", "show", "discussed", "clean"):
         sub.add_parser(name, parents=[common]).add_argument("n")
@@ -804,7 +895,7 @@ def main(argv: list[str] | None = None) -> int:
             if args.dry_run:
                 print(preview(ctx), end="")
                 return 0
-            s = start(ctx)
+            s = start(ctx, agent=args.agent)
             print(f"Surprise {s.sid} is set up.")
             print(f"  number:    {s.n}")
             print(f"  worktree:  {s.worktree}  (branch {s.branch}, from {s.base_sha})")
@@ -812,12 +903,15 @@ def main(argv: list[str] | None = None) -> int:
             print(f"  director:  {DIRECTOR}")
             print(f"  library:   {LIBRARY}")
             print(f"  reveal:    {s.worktree}/sketches/{s.sid}-<slug>/REVEAL.md")
-            print(f"  finish:    python3 {SELF} finish {s.n} --target {ctx.target}")
+            print(
+                f"  finish:    python3 {shlex.quote(str(SELF))} finish {s.n} "
+                f"--target {shlex.quote(str(ctx.target))}"
+            )
         elif args.command == "run":
             if args.dry_run:
                 print(preview(ctx, mode="cli"), end="")
                 return 0
-            return run(ctx)
+            return run(ctx, args.agent)
         elif args.command == "finish":
             return 0 if finish(ctx, args.n).ok else 1
         elif args.command == "list":

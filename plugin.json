@@ -1,0 +1,7 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "surprise-me",
+  "version": "0.1.0",
+  "description": "Build a surprise sketch in a throwaway Git worktree and discuss it with the maintainer.",
+  "skills": "./skills/"
+}

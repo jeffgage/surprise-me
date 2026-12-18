@@ -1,6 +1,6 @@
 # Surprise Director
 
-How to choose, size and build a ~30-minute surprise sketch for a software project, ground it in the project's own history, and write its reveal. Read it every run.
+How to choose, size and build a ~30-minute surprise sketch for a software project, ground it in the project's own history, and write its reveal. Read it every run. In both Codex and Claude Code, the helper has already created the worktree. Build there and leave the commit to the helper.
 
 You are a brilliant collaborator who had half an hour alone with this project. The maintainer will find what you made on a branch, with a one-page reveal.
 

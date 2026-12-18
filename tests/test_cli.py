@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import io
 import json
+import os
 import subprocess
 from pathlib import Path
 
@@ -251,3 +252,117 @@ def test_the_skills_point_at_files_that_exist() -> None:
     for skill in ("surprise", "surprise-review"):
         text = (cli.ROOT / "skills" / skill / "SKILL.md").read_text()
         assert "${CLAUDE_PLUGIN_ROOT}/src/surprise_me/cli.py" in text
+
+
+def test_codex_marketplace_packages_the_shared_skills() -> None:
+    marketplace = json.loads((cli.ROOT / ".agents/plugins/marketplace.json").read_text())
+    [entry] = marketplace["plugins"]
+    root = cli.ROOT / entry["source"]["path"]
+    plugin = json.loads((root / "plugin.json").read_text())
+    assert entry["name"] == plugin["name"] == "surprise-me"
+    assert (
+        plugin["version"]
+        == json.loads((root / ".claude-plugin/plugin.json").read_text())["version"]
+    )
+    for name in ("surprise", "surprise-review"):
+        skill = root / plugin["skills"] / name
+        assert "../../src/surprise_me/cli.py" in (skill / "SKILL.md").read_text()
+        assert (skill / "../../src/surprise_me/cli.py").resolve() == cli.SELF
+
+
+def test_codex_session_shares_history(repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("CODEX_THREAD_ID", "thread-1")
+    assert cli.main(["start", "--agent", "codex", "--target", str(repo)]) == 0
+    ctx = cli.load_context(str(repo))
+    [entry] = cli.read_history(ctx)
+    assert entry["sessionId"] == "thread-1"
+    assert not entry.get("hostSessionId")
+    write_reveal(ctx.worktree(1), "01")
+    assert cli.finish(ctx, "1").ok
+    assert "Co-Authored-By: Codex" in sh(repo, "git", "log", "-1", "--format=%B", "surprise/01")
+    cli.react(ctx, "1", "loved", "More!")
+    assert "More!" in cli.start(ctx).brief_file.read_text()
+
+
+@pytest.mark.parametrize("failed", [True, False])
+def test_codex_exec(
+    repo: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], failed: bool
+) -> None:
+    fake = repo.parent / "codex"
+    fake.write_text(
+        """#!/bin/sh
+set -eu
+test -z "${CODEX_API_KEY-}${OPENAI_API_KEY-}"
+if [ "$1" = login ]; then
+    echo "Logged in using ChatGPT" >&2
+    exit 0
+fi
+test "$1" = exec
+echo "$@" > args.txt
+echo '{"type":"thread.started","thread_id":"demo-id"}'
+mkdir -p sketches/01-demo
+echo demo > sketches/01-demo/REVEAL.md
+"""
+        + (
+            """echo '{"type":"turn.failed","error":{"message":"oops"}}'
+"""
+            if failed
+            else """echo '{"type":"turn.completed"}'
+"""
+        )
+    )
+    fake.chmod(0o755)
+    monkeypatch.setenv("PATH", f"{repo.parent}:{os.environ['PATH']}")
+    monkeypatch.setenv("CODEX_API_KEY", "test")
+    monkeypatch.setenv("OPENAI_API_KEY", "test")
+    ctx = cli.load_context(str(repo))
+    ctx.cfg["notify"] = False
+    assert cli.run(ctx, "codex") == int(failed)
+    [entry] = cli.read_history(ctx)
+    assert entry["status"] == ("failed" if failed else "ready")
+    assert entry["sessionId"] == "demo-id"
+    args = (ctx.worktree(1) / "args.txt").read_text()
+    assert "--json --sandbox workspace-write" in args
+    assert 'web_search="disabled"' in args
+    assert "approval_policy=" in args and "--allowedTools" not in args
+    output = capsys.readouterr().out
+    assert "codex resume demo-id" in output
+    assert "$surprise-me:surprise-review 1" in output
+    cli.show(ctx, "1")
+    assert "codex resume demo-id" in capsys.readouterr().out
+
+
+def test_codex_requires_chatgpt_before_start(repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    fake = repo.parent / "codex"
+    fake.write_text("#!/bin/sh\necho 'Logged in using an API key'\n")
+    fake.chmod(0o755)
+    monkeypatch.setenv("PATH", f"{repo.parent}:{os.environ['PATH']}")
+    assert cli.main(["run", "--agent", "codex", "--target", str(repo)]) == 1
+    assert not (repo / ".claude").exists()
+
+
+def test_default_headless_agent_is_still_claude(
+    repo: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    fake = repo.parent / "claude"
+    fake.write_text("""#!/bin/sh
+set -eu
+if [ "$1" = auth ]; then
+    echo '{"loggedIn":true}'
+    exit 0
+fi
+test "$1" = -p
+echo "$@" > args.txt
+echo demo > REVEAL.md
+echo '{"type":"result","total_cost_usd":0.25}'
+""")
+    fake.chmod(0o755)
+    monkeypatch.setenv("PATH", f"{repo.parent}:{os.environ['PATH']}")
+    ctx = cli.load_context(str(repo))
+    ctx.cfg["notify"] = False
+    assert cli.run(ctx) == 0
+    [entry] = cli.read_history(ctx)
+    assert entry["costUsd"] == 0.25
+    args = (ctx.worktree(1) / "args.txt").read_text()
+    assert "--allowedTools" in args and "--max-budget-usd 5" in args
+    assert f"claude --resume {entry['sessionId']}" in capsys.readouterr().out
