@@ -87,7 +87,7 @@ The [library](skills/surprise/library/INDEX.md) of surprise kinds draws its exam
 - **In a session:** the director's rules (stay in the worktree, don't commit or push, nothing that costs money or calls out, no writes to the memory store) plus the session's permission mode. In Claude Code the skill pre-approves the helper, `git -C` and the read-only Particles tools. Other tools follow the session's mode.
 - **Headless Claude Code:** a strict allow-list: file tools, read-only `git`, `uv run python|pytest|ruff`, `uv sync`, `node`, and the read-only memory tools. Everything else is denied (`--permission-prompts none`), and there's no commit, push, `gh`, network or memory-store write tool. `allowTools` adds a target's own commands. The agent can still run code it wrote, so the worktree is a boundary for its edits, not a sandbox. The run is stopped at `hardStopMinutes` and capped with `--max-budget-usd`.
 
-- **Headless Codex** uses [`codex exec`](https://developers.openai.com/codex/noninteractive/) with the workspace-write sandbox, no approval prompts and shell network access disabled. Web search is disabled unless you enable `webResearch`. Review your configured MCP servers and other integrations before running unattended. The time limit applies. Codex has no equivalent dollar cap or Claude tool allow-list.
+- **Headless Codex** uses [`codex exec`](https://developers.openai.com/codex/noninteractive/) with the workspace-write sandbox, no approval prompts and shell network access disabled. Web search is disabled unless you enable `webResearch`. Codex has no tool allow-list, so the run passes `--ignore-user-config`: your Codex `config.toml` isn't loaded, and neither are the MCP servers it configures. That also drops your other Codex settings, and the memory store with them. Set `codexUserConfig` to load the file, after reviewing every MCP server in it: the agent can then call any of their tools, write tools included, without asking. The time limit applies. Codex has no equivalent dollar cap.
 
 ## The helper
 
@@ -109,9 +109,9 @@ For a headless Codex run, sign in with `codex login` and run the following from 
 uv run surprise run --agent codex --target /path/to/repo --dry-run
 ```
 
-By default the helper checks for a ChatGPT login and removes `CODEX_API_KEY` and `OPENAI_API_KEY` from the Codex process. Setting `"billing": "api-key"` skips that check and passes through your environment. Configure your Codex credentials first.
+By default the helper checks for a ChatGPT login and removes `CODEX_API_KEY`, `OPENAI_API_KEY` and the Anthropic keys from the Codex process. Setting `"billing": "api-key"` skips that check and passes through your environment. Configure your Codex credentials first.
 
-With Claude Code, `surprise run` bills your subscription by default. It hides `ANTHROPIC_API_KEY` from the agent and refuses to start if the `claude` CLI has no subscription login (run `claude auth login` once). Set `"billing": "api-key"` to use the key instead. When it finishes, it prints how to resume the agent that made the surprise.
+With Claude Code, `surprise run` bills your subscription by default. It hides `ANTHROPIC_API_KEY` and the OpenAI keys from the agent and refuses to start if the `claude` CLI has no subscription login (run `claude auth login` once). Set `"billing": "api-key"` to use the key instead. When it finishes, it prints how to resume the agent that made the surprise.
 
 ## Settings (`<target>/.claude/surprises/config.json`)
 
@@ -125,6 +125,7 @@ With Claude Code, `surprise run` bills your subscription by default. It hides `A
 | `billing` | `subscription` | headless only: `subscription` or `api-key` |
 | `webResearch` | false | allow read-only web research |
 | `allowTools` | `[]` | headless Claude only: extra tool patterns for the allow-list, such as `"Bash(npm test:*)"` |
+| `codexUserConfig` | false | headless Codex only: load your Codex `config.toml`, including its MCP servers |
 | `notify` | true | headless only: macOS notification when done |
 
 ## Development

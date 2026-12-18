@@ -56,6 +56,7 @@ DEFAULTS: dict[str, Any] = {
     "billing": "subscription",
     "webResearch": False,
     "allowTools": [],
+    "codexUserConfig": False,
     "notify": True,
 }
 PARTICLES_READ_TOOLS = tuple(
@@ -550,7 +551,7 @@ def describe_event(event: Entry) -> list[str]:
     if event.get("type") == "item.started":
         item = event.get("item") or {}
         if item.get("type") == "command_execution":
-            return [f"  · {' '.join(item.get('command', '').split())[:90]}"]
+            return [f"  · {' '.join(str(item.get('command') or '').split())[:90]}"]
     if event.get("type") == "system" and event.get("subtype") == "init":
         source = event.get("apiKeySource")
         auth = "subscription" if source in (None, "none") else source
@@ -643,13 +644,29 @@ def launch(
     )
 
 
+# Hidden from a subscription run of either agent: the agent runs code, so it must not see
+# the other vendor's key either.
+API_KEYS = ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "OPENAI_API_KEY", "CODEX_API_KEY")
+
+
 def subscription_env() -> dict[str, str]:
-    """This environment without API keys, so `claude` falls back to its subscription login."""
-    return {
-        k: v
-        for k, v in os.environ.items()
-        if k not in ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN")
-    }
+    """This environment without API keys, so the agent falls back to its subscription login."""
+    return {k: v for k, v in os.environ.items() if k not in API_KEYS}
+
+
+def codex_command(cfg: dict[str, Any], prompt: str) -> list[str]:
+    search = "live" if cfg["webResearch"] else "disabled"
+    args = [
+        "codex", "exec", "--json", "--sandbox", "workspace-write",
+        "-c", 'approval_policy="never"',
+        "-c", "sandbox_workspace_write.network_access=false",
+        "-c", f'web_search="{search}"',
+    ]  # fmt: skip
+    if not cfg.get("codexUserConfig"):
+        # Codex has no tool allow-list and never asks here, so leave out the user's
+        # config.toml and with it every MCP server it configures.
+        args.append("--ignore-user-config")
+    return [*args, prompt]
 
 
 def cli_logged_in(env: dict[str, str]) -> bool:
@@ -703,8 +720,7 @@ def run(ctx: Context, agent: str = "claude") -> int:
             raise SurpriseError("Install the Codex CLI and run `codex login` first.")
         env = dict(os.environ)
         if cfg["billing"] != "api-key":
-            for key in ("CODEX_API_KEY", "OPENAI_API_KEY"):
-                env.pop(key, None)
+            env = subscription_env()
             try:
                 login = subprocess.run(
                     ["codex", "login", "status"],
@@ -731,21 +747,7 @@ def run(ctx: Context, agent: str = "claude") -> int:
     )
     session_id = None
     if agent == "codex":
-        search = "live" if cfg["webResearch"] else "disabled"
-        args = [
-            "codex",
-            "exec",
-            "--json",
-            "--sandbox",
-            "workspace-write",
-            "-c",
-            'approval_policy="never"',
-            "-c",
-            "sandbox_workspace_write.network_access=false",
-            "-c",
-            f'web_search="{search}"',
-            prompt,
-        ]
+        args = codex_command(cfg, prompt)
     else:
         session_id = str(uuid.uuid4())
         record(ctx, type="surprise", n=s.n, sessionId=session_id)
