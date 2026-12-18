@@ -80,7 +80,7 @@ Both agents use the same `.claude/` paths so numbering, config and feedback carr
 
 ### Memory (optional)
 
-surprise-me was first built for a project that has a Particles memory store, a store of claims that earlier sessions learned, read through MCP tools named `mcp__particles__…`. Particles isn't public yet. If a session has those tools, the agent reads the store (never writes to it) to ground its idea. Without them, it works from the repo alone: decision records, the roadmap, git history and issues. Nothing else in the plugin depends on the store.
+surprise-me was first built for a project that has a [Particles](https://linkedparticles.org) memory store, a store of sourced, dated claims that earlier sessions learned, read through MCP tools named `mcp__particles__…`. Particles is open source; its site says how to [connect it to a coding agent](https://docs.linkedparticles.org/user-guide/coding-agents/). If a session has those tools, the agent reads the store (never writes to it) to ground its idea. Without them, it works from the repo alone: decision records, the roadmap, git history and issues. Nothing else in the plugin depends on the store.
 
 The [library](skills/surprise/library/INDEX.md) of surprise kinds draws its examples from that first project. They are starting points; edit them for yours.
 
