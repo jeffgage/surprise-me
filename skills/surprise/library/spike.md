@@ -7,4 +7,4 @@ A working prototype of a feature next to the ones the project has, which nobody 
 
 **Good when:** two existing pieces could combine into a capability neither has alone.
 **Avoid when:** the feature is already a proposed ADR or an open issue. Then it's a ticket, not a surprise.
-**Example shape:** query answers that show how a belief's confidence changed over time, built from data the store already keeps.
+**Example shape:** in a knowledge store, answers that show how a claim's confidence changed over time, built from data the store already keeps.

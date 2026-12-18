@@ -12,7 +12,7 @@ Make one surprise for the target project, then hand it to the maintainer in this
 ## 1. Set up
 
 - **Target:** the path in the arguments (`$ARGUMENTS`). If none was given, use the git repository of the current folder. If there's neither, say a target repo is needed and stop.
-- **Helper:** `python3 ${CLAUDE_PLUGIN_ROOT}/src/surprise_me/cli.py` (HELPER below). If that path doesn't exist (the placeholder wasn't filled in), Glob for `**/surprise-me/src/surprise_me/cli.py` under `~/.claude/plugins` and `~/src`, and use the newest match.
+- **Helper:** `python3 ${CLAUDE_PLUGIN_ROOT}/src/surprise_me/cli.py` (HELPER below). If that path doesn't exist (the placeholder wasn't filled in), Glob for `**/surprise-me/src/surprise_me/cli.py` under `~/.claude/plugins`, and use the newest match.
 - Run `HELPER start --target <target>`. It creates branch `surprise/NN`, a worktree at `<target>/.claude/worktrees/surprise-NN` and a brief, and prints their paths and the exact `finish` command. If it fails, report the error and stop.
 
 ## 2. Build
