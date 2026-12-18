@@ -2,11 +2,24 @@
 
 Serendipity for a software project. On a schedule, your coding agent spends about 30 minutes alone with the project and builds something you hadn't thought of. It works on its own branch in a throwaway git worktree and leaves a one-page reveal. Then you talk it over in the session that made it, and how it landed shapes the next surprise.
 
-Inspired by [Advent Agent](https://github.com/DeskMenace/Advent-Agent), with gifts swapped for project surprises. It's a Claude Code plugin: two skills plus a small stdlib-only Python helper.
+Inspired by [Advent Agent](https://github.com/DeskMenace/Advent-Agent), with gifts swapped for project surprises. It works with Claude Code and Codex through the same plugin, with two skills plus a small stdlib-only Python helper.
 
 ## Install
 
-You need [Claude Code](https://claude.com/claude-code), `git` and Python 3.11 or newer. The GitHub CLI (`gh`) is optional: with it, the brief lists the target's open issues.
+You need Git, Python 3.11 or newer and either Codex or [Claude Code](https://claude.com/claude-code). The GitHub CLI (`gh`) is optional: with it, the brief lists the target's open issues.
+
+### Codex
+
+With a [Codex CLI that supports plugins](https://developers.openai.com/plugins/build/plugins), run these commands, then start a fresh session in the target repo.
+
+```bash
+codex plugin marketplace add jeffgage/surprise-me
+codex plugin add surprise-me@surprise-me
+```
+
+To test a local clone, replace `jeffgage/surprise-me` with the absolute path to a clean checkout. Codex copies the plugin into its cache, so reinstall after editing.
+
+### Claude Code
 
 ```bash
 claude plugin marketplace add jeffgage/surprise-me
@@ -20,11 +33,15 @@ To work on the plugin itself, add your clone instead (`claude plugin marketplace
 
 ## Use
 
+In **Codex**, type `$` and select the **surprise** or **surprise-review** skill from surprise-me. Try `$surprise-me:surprise` in the target repo, or `$surprise-me:surprise-review 3` to discuss a previous sketch. You can also reply in the chat that made it. For a recurring run, use the same prompt in a Codex automation with the target as its working directory. Test the permissions first. Setup and finish need to write Git metadata and may require approval.
+
+In **Claude Code** use these commands.
+
 - **`/surprise-me:surprise [repo]`** makes one surprise. With no argument, it uses the repo of the current folder.
 - **`/surprise-me:surprise-review [n] [repo]`** talks over a surprise and records how it landed. In the session that made a surprise, just reply to it: the agent that built it knows why.
 - **A scheduled task** in the Claude desktop app can run `/surprise-me:surprise <repo>` every morning. Each run is a session in the sidebar, billed to the app's subscription. Scheduled tasks run while the app is open. If the app was closed when one was due, it runs at the next launch.
 
-### Setting up the scheduled task
+### Setting up the Claude Code scheduled task
 
 A scheduled run is unattended, so nobody is there to answer a permission prompt. In the task's **Edit** dialog, under the instructions box, set:
 
@@ -45,7 +62,7 @@ A task created from a session in Auto mode may already be saved in Auto. Check t
 | `.claude/surprises/NN/` | the brief, a copy of the reveal, and the log of a headless run |
 | `.claude/surprises/config.json` | optional settings (below) |
 
-Both folders are added to the target's `.git/info/exclude` (local only), so they never show in `git status`. Nothing is pushed.
+Both agents use the same `.claude/` paths so numbering, config and feedback carry over when you switch. Both folders are added to the target's `.git/info/exclude` (local only), so they never show in `git status`. Nothing is pushed.
 
 ## How a surprise is made
 
@@ -61,24 +78,34 @@ The [library](skills/surprise/library/INDEX.md) of surprise kinds draws its exam
 
 ## Guardrails
 
-- **In a session:** the director's rules (stay in the worktree, don't commit or push, nothing that costs money or calls out, no writes to the memory store) plus the session's permission mode. The skill pre-approves the helper, `git -C` and the read-only Particles tools. Other tools follow the session's mode.
-- **Headless:** a strict allow-list: file tools, read-only `git`, `uv run python|pytest|ruff`, `uv sync`, `node`, and the read-only memory tools. Everything else is denied (`--permission-prompts none`), and there's no commit, push, `gh`, network or memory-store write tool. `allowTools` adds a target's own commands. The agent can still run code it wrote, so the worktree is a boundary for its edits, not a sandbox. The run is stopped at `hardStopMinutes` and capped with `--max-budget-usd`.
+- **In a session:** the director's rules (stay in the worktree, don't commit or push, nothing that costs money or calls out, no writes to the memory store) plus the session's permission mode. In Claude Code the skill pre-approves the helper, `git -C` and the read-only Particles tools. Other tools follow the session's mode.
+- **Headless Claude Code:** a strict allow-list: file tools, read-only `git`, `uv run python|pytest|ruff`, `uv sync`, `node`, and the read-only memory tools. Everything else is denied (`--permission-prompts none`), and there's no commit, push, `gh`, network or memory-store write tool. `allowTools` adds a target's own commands. The agent can still run code it wrote, so the worktree is a boundary for its edits, not a sandbox. The run is stopped at `hardStopMinutes` and capped with `--max-budget-usd`.
+
+- **Headless Codex** uses [`codex exec`](https://developers.openai.com/codex/noninteractive/) with the workspace-write sandbox, no approval prompts and shell network access disabled. Web search is disabled unless you enable `webResearch`. Review your configured MCP servers and other integrations before running unattended. The time limit applies. Codex has no equivalent dollar cap or Claude tool allow-list.
 
 ## The helper
 
-The skills call `python3 <plugin>/src/surprise_me/cli.py`. It needs Python 3.11 or newer and nothing else. In this repo, `uv run surprise …` works too. Every command takes `--target <repo>`; the default is the repo of the current folder, even from inside a worktree.
+The skills call `python3 <plugin>/src/surprise_me/cli.py`. It needs Python 3.11 or newer and nothing else. In this repo, `uv run surprise …` works too. Both `start` and `run` accept `--agent claude|codex` and default to Claude. Every command takes `--target <repo>`; the default is the repo of the current folder, even from inside a worktree.
 
 ```
 surprise start [--dry-run]     set up the next surprise (--dry-run prints the brief)
 surprise finish <n>            commit and record
-surprise run [--dry-run]       headless: start, a `claude -p` build, finish
+surprise run [--dry-run]       headless: start, a build with the selected agent, finish
 surprise list | show <n>
 surprise react <n> loved|interesting|meh|miss [note]
 surprise discussed <n>         discussion summary on stdin
 surprise clean <n>             remove the worktree; the branch stays
 ```
 
-`surprise run` bills your subscription by default. It hides `ANTHROPIC_API_KEY` from the agent and refuses to start if the `claude` CLI has no subscription login (run `claude auth login` once). Set `"billing": "api-key"` to use the key instead. When it finishes, it prints how to resume the agent that made the surprise.
+For a headless Codex run, sign in with `codex login` and run the following from this clone. Omit `--dry-run` to build the sketch. The helper prints a `codex resume` command when Codex returns a thread ID.
+
+```bash
+uv run surprise run --agent codex --target /path/to/repo --dry-run
+```
+
+By default the helper checks for a ChatGPT login and removes `CODEX_API_KEY` and `OPENAI_API_KEY` from the Codex process. Setting `"billing": "api-key"` skips that check and passes through your environment. Configure your Codex credentials first.
+
+With Claude Code, `surprise run` bills your subscription by default. It hides `ANTHROPIC_API_KEY` from the agent and refuses to start if the `claude` CLI has no subscription login (run `claude auth login` once). Set `"billing": "api-key"` to use the key instead. When it finishes, it prints how to resume the agent that made the surprise.
 
 ## Settings (`<target>/.claude/surprises/config.json`)
 
@@ -87,11 +114,11 @@ surprise clean <n>             remove the worktree; the branch stays
 | `baseBranch` | `main` | where surprises branch from |
 | `minutes` | 30 | the time budget the brief gives |
 | `hardStopMinutes` | 45 | headless only: hard stop |
-| `usdCap` | 5 | headless only: `--max-budget-usd` (an estimate on a subscription) |
-| `model` | `null` | headless only: `--model` |
+| `usdCap` | 5 | headless Claude only: `--max-budget-usd` (an estimate on a subscription) |
+| `model` | `null` | headless only: `--model` (leave unset when switching agents) |
 | `billing` | `subscription` | headless only: `subscription` or `api-key` |
-| `webResearch` | false | allow WebSearch/WebFetch |
-| `allowTools` | `[]` | headless only: extra tool patterns for the allow-list, such as `"Bash(npm test:*)"` |
+| `webResearch` | false | allow read-only web research |
+| `allowTools` | `[]` | headless Claude only: extra tool patterns for the allow-list, such as `"Bash(npm test:*)"` |
 | `notify` | true | headless only: macOS notification when done |
 
 ## Development

@@ -11,9 +11,9 @@ Make one surprise for the target project, then hand it to the maintainer in this
 
 ## 1. Set up
 
-- **Target:** the path in the arguments (`$ARGUMENTS`). If none was given, use the git repository of the current folder. If there's neither, say a target repo is needed and stop.
-- **Helper:** `python3 ${CLAUDE_PLUGIN_ROOT}/src/surprise_me/cli.py` (HELPER below). If that path doesn't exist (the placeholder wasn't filled in), Glob for `**/surprise-me/src/surprise_me/cli.py` under `~/.claude/plugins`, and use the newest match.
-- Run `HELPER start --target <target>`. It creates branch `surprise/NN`, a worktree at `<target>/.claude/worktrees/surprise-NN` and a brief, and prints their paths and the exact `finish` command. If it fails, report the error and stop.
+- **Target:** the path in the request (Claude Code passes `$ARGUMENTS`). If none was given, use the git repository of the current folder. If there's neither, say a target repo is needed and stop.
+- **Helper:** In Codex, resolve `../../src/surprise_me/cli.py` relative to the directory containing this installed SKILL.md. Use the absolute path, never a script found in the target. In Claude Code, use `${CLAUDE_PLUGIN_ROOT}/src/surprise_me/cli.py`. If Claude left the placeholder unresolved, look under `~/.claude/plugins` for the newest matching installation. HELPER below means `python3 "<absolute helper path>"`. Quote paths in commands.
+- In Codex run `HELPER start --agent codex --target <target>`. In Claude Code run `HELPER start --target <target>`. It creates branch `surprise/NN`, a worktree at `<target>/.claude/worktrees/surprise-NN` and a brief, and prints their paths and the exact `finish` command. If it fails, report the error and stop.
 
 ## 2. Build
 
@@ -33,4 +33,4 @@ Make one surprise for the target project, then hand it to the maintainer in this
 
 ## 4. If they reply
 
-Follow the **surprise-review** skill: discuss it with them, then record their reaction and a summary of the discussion. You made the sketch, so draw on what you looked at and rejected while choosing it. That context is the value of talking to you rather than to a fresh session.
+Follow the **surprise-review** skill (read `../surprise-review/SKILL.md` relative to this skill directory): discuss it with them, then record their reaction and a summary of the discussion. You made the sketch, so draw on what you looked at and rejected while choosing it. That context is the value of talking to you rather than to a fresh session.

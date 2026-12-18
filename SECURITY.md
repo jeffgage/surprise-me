@@ -19,14 +19,18 @@ Know what that means before you schedule it.
   checkout. It is not a sandbox: code the agent runs has your user's access
   to the machine.
 - **In a session**, what the agent may do is set by the session's permission
-  mode, not by this plugin. The skill pre-approves only the file tools, the
+  mode, not by this plugin. The Claude Code skill pre-approves only the file tools, the
   helper, `git -C` and the read-only memory tools. A scheduled task in Auto mode lets the
   agent run other commands without asking; Bypass removes every check.
-- **Headless (`surprise run`)** uses a fixed allow-list, printed in
+- **Headless Claude Code (`surprise run`)** uses a fixed allow-list, printed in
   `src/surprise_me/cli.py` as `CLI_TOOLS`, and denies everything else. The
   list includes `uv run python`, `uv run pytest` and `node`, each of which
   can run arbitrary code. `allowTools` in the target's config widens the
   list; add to it with care.
+- **Headless Codex (`surprise run --agent codex`)** runs `codex exec` in the
+  worktree with workspace-write, no approval prompts and shell networking
+  disabled. Check your Codex configuration and connected tools before use.
+  Claude tool patterns do not constrain Codex or its MCP servers.
 - **The target repository is input.** The brief includes commit subjects and
   issue titles, and the agent reads the repository's files. Text in any of
   them can try to steer the agent. Don't point surprise-me at a repository
@@ -35,8 +39,11 @@ Know what that means before you schedule it.
 - **`surprise finish` commits with `--no-verify`**, so the target's commit
   hooks don't run on a sketch. The commit goes to a local `surprise/NN`
   branch. Nothing is pushed.
-- **Billing.** A headless run hides `ANTHROPIC_API_KEY` from the agent unless
-  you set `"billing": "api-key"`. `usdCap` and `hardStopMinutes` bound a run.
+- **Billing.** A headless Claude run hides `ANTHROPIC_API_KEY` from the agent unless
+  you set `"billing": "api-key"`. `usdCap` and `hardStopMinutes` bound a Claude run.
+  Codex uses the time limit only. In subscription mode the helper checks
+  for a ChatGPT login and removes `OPENAI_API_KEY` and `CODEX_API_KEY` from
+  the environment. Check any custom model provider’s billing separately.
 
 ## What counts as a vulnerability
 
