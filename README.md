@@ -8,7 +8,13 @@ Inspired by [Advent Agent](https://github.com/DeskMenace/Advent-Agent), with gif
 
 You need Git, Python 3.11 or newer and either Codex or [Claude Code](https://claude.com/claude-code). The GitHub CLI (`gh`) is optional: with it, the brief lists the target's open issues.
 
-### Codex
+### Codex desktop
+
+Open this checkout as a project in the desktop app, then quit and reopen the app. In the **Plugins Directory**, select **Surprise Me** as the marketplace and install **surprise-me**. Start a new chat in the project you want to surprise. You can use both skills without installing a separate CLI.
+
+The [local marketplace](https://developers.openai.com/plugins/build/plugins) is defined in [`.agents/plugins/marketplace.json`](.agents/plugins/marketplace.json). If the source doesn't appear, use the CLI instructions below to register the checkout.
+
+### Codex CLI
 
 With a [Codex CLI that supports plugins](https://developers.openai.com/plugins/build/plugins), run these commands, then start a fresh session in the target repo.
 
