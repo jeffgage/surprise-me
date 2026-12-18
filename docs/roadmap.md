@@ -6,7 +6,7 @@ change the plan here, not in your head.
 
 ## Milestone 1: surprises worth opening
 
-**Goal:** a daily surprise for llm-particles that the owner wants to open, discuss and sometimes pursue.
+**Goal:** a daily surprise for the first target (the maintainer's own project, a knowledge store) that the owner wants to open, discuss and sometimes pursue.
 
 | Exit criterion | Status |
 |---|---|
@@ -18,5 +18,5 @@ change the plan here, not in your head.
 ## Later
 
 - Several candidate surprises per run, judged before one is built.
-- Targets beyond llm-particles, with per-target library entries.
-- Open-sourcing: a public repo, a marketplace install line, no machine-specific paths in the skills.
+- Targets beyond the first, with per-target library entries.
+- A second maintainer's reactions: does the library travel to a project it wasn't written for?

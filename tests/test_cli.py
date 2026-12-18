@@ -199,6 +199,16 @@ def test_discussed_reads_the_summary_from_stdin(
     assert cli.read_history(ctx)[0]["discussion"] == "A summary."
 
 
+def test_the_headless_allow_list_grows_only_by_the_targets_config() -> None:
+    base = cli.headless_tools(dict(cli.DEFAULTS))
+    assert base == list(cli.CLI_TOOLS)
+    assert not any("particles:" in tool for tool in base)  # no target-specific command
+    cfg = {**cli.DEFAULTS, "webResearch": True, "allowTools": ["Bash(npm test:*)"]}
+    assert cli.headless_tools(cfg) == [*base, "WebSearch", "WebFetch", "Bash(npm test:*)"]
+    with pytest.raises(cli.SurpriseError, match="allowTools"):
+        cli.headless_tools({**cli.DEFAULTS, "allowTools": "Bash(npm test:*)"})
+
+
 def test_the_headless_run_refuses_without_a_subscription_login(
     repo: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:

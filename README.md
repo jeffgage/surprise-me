@@ -6,15 +6,17 @@ Inspired by [Advent Agent](https://github.com/DeskMenace/Advent-Agent), with gif
 
 ## Install
 
+You need [Claude Code](https://claude.com/claude-code), `git` and Python 3.11 or newer. The GitHub CLI (`gh`) is optional: with it, the brief lists the target's open issues.
+
 ```bash
-claude plugin marketplace add ~/src/surprise-me
+claude plugin marketplace add jeffgage/surprise-me
 ```
 
 ```bash
 claude plugin install surprise-me@surprise-me
 ```
 
-When the plugin is installed from a local folder, edits there apply to new sessions.
+To work on the plugin itself, add your clone instead (`claude plugin marketplace add /path/to/surprise-me`). Edits in a local folder apply to new sessions.
 
 ## Use
 
@@ -47,14 +49,20 @@ Both folders are added to the target's `.git/info/exclude` (local only), so they
 
 ## How a surprise is made
 
-1. `surprise start` creates the branch and worktree and writes a brief. The brief covers recent commits, proposed and recently changed ADRs, open GitHub issues, and every past surprise with its reaction and discussion.
-2. The agent follows [`skills/surprise/director.md`](skills/surprise/director.md). It browses [`skills/surprise/library/`](skills/surprise/library/INDEX.md) for kinds of surprise, reads a Particles memory store through its MCP tools if there is one (read-only), builds under `sketches/NN-slug/` and writes the reveal.
+1. `surprise start` creates the branch and worktree and writes a brief. The brief covers recent commits, open GitHub issues, and every past surprise with its reaction and discussion. If the target keeps decision records in `docs/ADR/proposed/` and `docs/ADR/active/`, it lists the proposed and recently changed ones too.
+2. The agent follows [`skills/surprise/director.md`](skills/surprise/director.md). It browses [`skills/surprise/library/`](skills/surprise/library/INDEX.md) for kinds of surprise, reads the project's memory, builds under `sketches/NN-slug/` and writes the reveal.
 3. `surprise finish` commits the sketch to `surprise/NN` with `--no-verify` (it's a sketch, so the target's full gate is skipped) and a DCO sign-off, then records the result.
+
+### Memory (optional)
+
+surprise-me was first built for a project that has a Particles memory store, a store of claims that earlier sessions learned, read through MCP tools named `mcp__particles__…`. Particles isn't public yet. If a session has those tools, the agent reads the store (never writes to it) to ground its idea. Without them, it works from the repo alone: decision records, the roadmap, git history and issues. Nothing else in the plugin depends on the store.
+
+The [library](skills/surprise/library/INDEX.md) of surprise kinds draws its examples from that first project. They are starting points; edit them for yours.
 
 ## Guardrails
 
 - **In a session:** the director's rules (stay in the worktree, don't commit or push, nothing that costs money or calls out, no writes to the memory store) plus the session's permission mode. The skill pre-approves the helper, `git -C` and the read-only Particles tools. Other tools follow the session's mode.
-- **Headless:** a strict allow-list. Everything else is denied (`--permission-prompts none`), and there's no commit, push, `gh`, network or Particles write tool. The run is stopped at `hardStopMinutes` and capped with `--max-budget-usd`.
+- **Headless:** a strict allow-list: file tools, read-only `git`, `uv run python|pytest|ruff`, `uv sync`, `node`, and the read-only memory tools. Everything else is denied (`--permission-prompts none`), and there's no commit, push, `gh`, network or memory-store write tool. `allowTools` adds a target's own commands. The agent can still run code it wrote, so the worktree is a boundary for its edits, not a sandbox. The run is stopped at `hardStopMinutes` and capped with `--max-budget-usd`.
 
 ## The helper
 
@@ -83,6 +91,7 @@ surprise clean <n>             remove the worktree; the branch stays
 | `model` | `null` | headless only: `--model` |
 | `billing` | `subscription` | headless only: `subscription` or `api-key` |
 | `webResearch` | false | allow WebSearch/WebFetch |
+| `allowTools` | `[]` | headless only: extra tool patterns for the allow-list, such as `"Bash(npm test:*)"` |
 | `notify` | true | headless only: macOS notification when done |
 
 ## Development
@@ -93,7 +102,7 @@ uv run pre-commit install
 uv run pre-commit run --all-files
 ```
 
-Commit with `git commit -s`. See [AGENTS.md](AGENTS.md) for how work is done here, and [docs/practices.md](docs/practices.md) for which practices the project has adopted. The project was started from [project-skeleton](https://github.com/jeffgage/project-skeleton).
+Commit with `git commit -s`. See [AGENTS.md](AGENTS.md) for how work is done here, and [docs/practices.md](docs/practices.md) for which practices the project has adopted. The project was rendered from project-skeleton, a template that isn't public yet. Until it is, the `adopt` and `checkup` skills under `.claude/skills/` and the scripts in `.skeleton/` only work for the maintainer; contributors can ignore them.
 
 ## License
 

@@ -11,7 +11,7 @@ A conversation with the maintainer about one surprise, ending with a record of h
 
 ## 1. Find it
 
-- **Helper:** `python3 ${CLAUDE_PLUGIN_ROOT}/src/surprise_me/cli.py` (HELPER below). If that path doesn't exist, Glob for `**/surprise-me/src/surprise_me/cli.py` under `~/.claude/plugins` and `~/src`, and use the newest match.
+- **Helper:** `python3 ${CLAUDE_PLUGIN_ROOT}/src/surprise_me/cli.py` (HELPER below). If that path doesn't exist, Glob for `**/surprise-me/src/surprise_me/cli.py` under `~/.claude/plugins`, and use the newest match.
 - **Target:** a path in `$ARGUMENTS`, otherwise the git repository of the current folder (the helper finds the main checkout from inside a worktree). In the session that made the surprise, use the same target and number.
 - **Which surprise:** a number in `$ARGUMENTS`. Otherwise run `HELPER list --target <target>` and take the most recent one with no reaction. If that's ambiguous, ask.
 - Run `HELPER show <n> --target <target>` for the reveal, the branch, the worktree and any earlier reaction.
@@ -50,6 +50,6 @@ HELPER discussed <n> --target <target> <<'EOF'
 EOF
 ```
 
-If the Particles write tools are available and they'd like it, offer to save the summary there too (`deposit_text`), so it shows up in the store's memory. Only with their yes.
+If the session has a Particles memory store with write tools and they'd like it, offer to save the summary there too (`deposit_text`), so it shows up in the store's memory. Only with their yes.
 
 If they want it cleaned up, `HELPER clean <n> --target <target>` removes the worktree and keeps the branch. Delete the branch only on their explicit word.

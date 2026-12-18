@@ -54,6 +54,7 @@ DEFAULTS: dict[str, Any] = {
     "model": None,
     "billing": "subscription",
     "webResearch": False,
+    "allowTools": [],
     "notify": True,
 }
 PARTICLES_READ_TOOLS = tuple(
@@ -75,7 +76,8 @@ PARTICLES_READ_TOOLS = tuple(
     )
 )
 # The headless run's allow-list. Anything else is denied (--permission-prompts none).
-# No commit, push, gh, network or Particles write tools: `finish` commits the result.
+# No commit, push, gh, network or memory-store write tools: `finish` commits the result.
+# A target adds its own commands with the `allowTools` setting.
 CLI_TOOLS = (
     "Read",
     "Write",
@@ -86,7 +88,6 @@ CLI_TOOLS = (
     "TodoWrite",
     "Bash(uv run python:*)",
     "Bash(uv run pytest:*)",
-    "Bash(uv run particles:*)",
     "Bash(uv run ruff:*)",
     "Bash(uv sync:*)",
     "Bash(git status:*)",
@@ -101,6 +102,15 @@ CLI_TOOLS = (
 )
 
 Entry = dict[str, Any]
+
+
+def headless_tools(cfg: dict[str, Any]) -> list[str]:
+    """The headless run's whole allow-list: the defaults plus what the target's config adds."""
+    extra = cfg.get("allowTools") or []
+    if not isinstance(extra, list) or not all(isinstance(t, str) for t in extra):
+        raise SurpriseError('"allowTools" in config.json must be a list of tool patterns.')
+    web = ["WebSearch", "WebFetch"] if cfg.get("webResearch") else []
+    return [*CLI_TOOLS, *web, *extra]
 
 
 class SurpriseError(Exception):
@@ -344,14 +354,14 @@ def build_brief(ctx: Context, n: int, worktree: Path, base_sha: str, mode: str) 
         "then any entry you like. Inspiration, never a quota."
     )
     lines.append(
-        "- **Memory:** the Particles MCP tools, read-only, if this machine has them. Pass "
-        "`all_projects: true` to `query`; the store is scoped by project, and this worktree "
-        "is not one."
+        "- **Memory:** optional. If this session has the Particles MCP tools, use them "
+        "read-only, and pass `all_projects: true` to `query`: the store is scoped by "
+        "project, and this worktree is not one. If it has none, work from the repo."
     )
     lines.append(
         "- **Web:** WebSearch and WebFetch are fine, for reading only."
         if cfg["webResearch"]
-        else "- **Web:** none. Work from the repo and the Particles store."
+        else "- **Web:** none. Work from the repo, and the memory store if there is one."
     )
     lines += ["", "## Past surprises and how they landed"]
     if not history:
@@ -641,6 +651,7 @@ def run(ctx: Context) -> int:
                 ".claude/surprises/config.json to use ANTHROPIC_API_KEY."
             )
 
+    tools = headless_tools(cfg)
     s = start(ctx, mode="cli")
     session_id = str(uuid.uuid4())
     record(ctx, type="surprise", n=s.n, sessionId=session_id)
@@ -654,7 +665,7 @@ def run(ctx: Context) -> int:
         "--session-id", session_id, "--name", f"surprise {s.sid}",
         "--add-dir", str(SKILL_DIR), "--add-dir", str(s.folder),
         "--permission-mode", "acceptEdits", "--permission-prompts", "none",
-        "--allowedTools", *CLI_TOOLS, *(("WebSearch", "WebFetch") if cfg["webResearch"] else ()),
+        "--allowedTools", *tools,
     ]  # fmt: skip
     if cfg["usdCap"]:
         args += ["--max-budget-usd", str(cfg["usdCap"])]
