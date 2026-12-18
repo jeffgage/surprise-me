@@ -29,8 +29,12 @@ Know what that means before you schedule it.
   list; add to it with care.
 - **Headless Codex (`surprise run --agent codex`)** runs `codex exec` in the
   worktree with workspace-write, no approval prompts and shell networking
-  disabled. Check your Codex configuration and connected tools before use.
-  Claude tool patterns do not constrain Codex or its MCP servers.
+  disabled. Codex has no tool allow-list, so the helper passes
+  `--ignore-user-config`: your Codex `config.toml` and the MCP servers in it
+  are not loaded. Only `"codexUserConfig": true` loads them. The agent can then call any
+  of their tools, write tools included, without asking. Plugins and
+  connectors installed in Codex are outside what this flag covers, so check
+  them before an unattended run.
 - **The target repository is input.** The brief includes commit subjects and
   issue titles, and the agent reads the repository's files. Text in any of
   them can try to steer the agent. Don't point surprise-me at a repository
@@ -39,11 +43,10 @@ Know what that means before you schedule it.
 - **`surprise finish` commits with `--no-verify`**, so the target's commit
   hooks don't run on a sketch. The commit goes to a local `surprise/NN`
   branch. Nothing is pushed.
-- **Billing.** A headless Claude run hides `ANTHROPIC_API_KEY` from the agent unless
-  you set `"billing": "api-key"`. `usdCap` and `hardStopMinutes` bound a Claude run.
-  Codex uses the time limit only. In subscription mode the helper checks
-  for a ChatGPT login and removes `OPENAI_API_KEY` and `CODEX_API_KEY` from
-  the environment. Check any custom model provider’s billing separately.
+- **Billing.** A headless run of either agent hides the Anthropic and OpenAI
+  API keys from the agent unless you set `"billing": "api-key"`. `usdCap` and `hardStopMinutes` bound a Claude run.
+  Codex uses the time limit only. In subscription mode the helper also checks
+  for a ChatGPT login. Check any custom model provider’s billing separately.
 
 ## What counts as a vulnerability
 

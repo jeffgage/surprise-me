@@ -240,6 +240,15 @@ def test_progress_lines_come_from_the_top_level_agent_only() -> None:
     assert cli.describe_event({**top, "parent_tool_use_id": "toolu_1"}) == []
 
 
+def test_a_codex_command_event_without_a_command_does_not_stop_the_run() -> None:
+    def started(command: object) -> dict[str, object]:
+        return {"type": "item.started", "item": {"type": "command_execution", "command": command}}
+
+    assert cli.describe_event(started("uv run\npytest")) == ["  · uv run pytest"]
+    assert cli.describe_event(started(None)) == ["  · "]
+    assert cli.describe_event(started(["uv", "run"])) == ["  · ['uv', 'run']"]
+
+
 def test_the_plugin_and_package_versions_agree() -> None:
     plugin = json.loads((cli.ROOT / ".claude-plugin" / "plugin.json").read_text())
     pyproject = (cli.ROOT / "pyproject.toml").read_text()
@@ -292,7 +301,7 @@ def test_codex_exec(
     fake.write_text(
         """#!/bin/sh
 set -eu
-test -z "${CODEX_API_KEY-}${OPENAI_API_KEY-}"
+test -z "${CODEX_API_KEY-}${OPENAI_API_KEY-}${ANTHROPIC_API_KEY-}"
 if [ "$1" = login ]; then
     echo "Logged in using ChatGPT" >&2
     exit 0
@@ -315,6 +324,7 @@ echo demo > sketches/01-demo/REVEAL.md
     monkeypatch.setenv("PATH", f"{repo.parent}:{os.environ['PATH']}")
     monkeypatch.setenv("CODEX_API_KEY", "test")
     monkeypatch.setenv("OPENAI_API_KEY", "test")
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "test")  # the other vendor's key is hidden too
     ctx = cli.load_context(str(repo))
     ctx.cfg["notify"] = False
     assert cli.run(ctx, "codex") == int(failed)
@@ -325,11 +335,30 @@ echo demo > sketches/01-demo/REVEAL.md
     assert "--json --sandbox workspace-write" in args
     assert 'web_search="disabled"' in args
     assert "approval_policy=" in args and "--allowedTools" not in args
+    assert "--ignore-user-config" in args
     output = capsys.readouterr().out
     assert "codex resume demo-id" in output
     assert "$surprise-me:surprise-review 1" in output
     cli.show(ctx, "1")
     assert "codex resume demo-id" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("value", ["false", "true", 1])
+def test_non_boolean_values_cannot_enable_codex_user_config(value: object) -> None:
+    args = cli.codex_command({**cli.DEFAULTS, "codexUserConfig": value}, "go")
+    assert "--ignore-user-config" in args
+
+
+def test_headless_codex_loads_the_users_config_only_when_asked() -> None:
+    args = cli.codex_command(dict(cli.DEFAULTS), "go")
+    assert "--ignore-user-config" in args  # so none of the user's MCP servers are loaded
+    assert args[-1] == "go"
+    assert 'web_search="disabled"' in args
+    opted_in = cli.codex_command(
+        {**cli.DEFAULTS, "codexUserConfig": True, "webResearch": True}, "go"
+    )
+    assert "--ignore-user-config" not in opted_in
+    assert 'web_search="live"' in opted_in
 
 
 def test_codex_requires_chatgpt_before_start(repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -347,6 +376,7 @@ def test_default_headless_agent_is_still_claude(
     fake = repo.parent / "claude"
     fake.write_text("""#!/bin/sh
 set -eu
+test -z "${ANTHROPIC_API_KEY-}${OPENAI_API_KEY-}${CODEX_API_KEY-}"
 if [ "$1" = auth ]; then
     echo '{"loggedIn":true}'
     exit 0
@@ -358,6 +388,8 @@ echo '{"type":"result","total_cost_usd":0.25}'
 """)
     fake.chmod(0o755)
     monkeypatch.setenv("PATH", f"{repo.parent}:{os.environ['PATH']}")
+    for key in cli.API_KEYS:
+        monkeypatch.setenv(key, "test")
     ctx = cli.load_context(str(repo))
     ctx.cfg["notify"] = False
     assert cli.run(ctx) == 0
