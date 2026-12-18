@@ -131,6 +131,17 @@ With Claude Code, `surprise run` bills your subscription by default. It hides `A
 
 ## Settings (`<target>/.claude/surprises/config.json`)
 
+The file is optional. When present it is one JSON object, braces included, holding only the settings you want to change:
+
+```json
+{
+  "minutes": 20,
+  "allowTools": ["Bash(npm test:*)"]
+}
+```
+
+The helper refuses to start, and says why, if the file isn't valid JSON or names a setting it doesn't know.
+
 | key | default | meaning |
 |---|---|---|
 | `baseBranch` | `main` | where surprises branch from |

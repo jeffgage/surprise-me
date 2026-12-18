@@ -197,8 +197,28 @@ def load_context(given: str | None) -> Context:
     ctx = Context(resolve_target(given))
     config = ctx.state / "config.json"
     if config.exists():
-        ctx.cfg.update(json.loads(config.read_text()))
+        ctx.cfg.update(read_config(config))
     return ctx
+
+
+def read_config(config: Path) -> dict[str, Any]:
+    """The target's settings, or one message saying what is wrong with the file."""
+    shape = 'It must be one JSON object in braces, for example:\n{\n  "minutes": 20\n}'
+    try:
+        given = json.loads(config.read_text())
+    except json.JSONDecodeError as err:
+        raise SurpriseError(
+            f"{config} is not valid JSON ({err.msg}, line {err.lineno}). {shape}"
+        ) from err
+    if not isinstance(given, dict):
+        raise SurpriseError(f"{config} does not hold a JSON object. {shape}")
+    unknown = sorted(set(given) - set(DEFAULTS))
+    if unknown:
+        raise SurpriseError(
+            f"{config} has a setting the helper does not know: {', '.join(unknown)}. "
+            f"The settings are: {', '.join(DEFAULTS)}."
+        )
+    return given
 
 
 def set_budget(cfg: dict[str, Any], minutes: float | None = None, headless: bool = False) -> None:

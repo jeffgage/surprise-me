@@ -196,6 +196,27 @@ def test_a_time_budget_that_makes_no_sense_is_refused(
         cli.set_budget({**cli.DEFAULTS, "minutes": "ten"})
 
 
+@pytest.mark.parametrize(
+    ("text", "says"),
+    [
+        ('"allowTools": ["Bash(npm test:*)"]', "not valid JSON"),  # a fragment, no braces
+        ('["minutes", 10]', "does not hold a JSON object"),
+        ('{"allowTool": []}', "does not know: allowTool"),  # a misspelt key is not ignored
+    ],
+)
+def test_a_broken_config_is_reported_in_one_message(
+    repo: Path, capsys: pytest.CaptureFixture[str], text: str, says: str
+) -> None:
+    state = repo / ".claude" / "surprises"
+    state.mkdir(parents=True)
+    (state / "config.json").write_text(text)
+    assert cli.main(["start", "--target", str(repo)]) == 1
+    err = capsys.readouterr().err
+    assert says in err and "config.json" in err
+    assert "Traceback" not in err
+    assert not (repo / ".claude" / "worktrees").exists()  # nothing was set up
+
+
 def test_config_overrides_the_defaults(repo: Path) -> None:
     state = repo / ".claude" / "surprises"
     state.mkdir(parents=True)
