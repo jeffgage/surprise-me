@@ -662,7 +662,7 @@ def codex_command(cfg: dict[str, Any], prompt: str) -> list[str]:
         "-c", "sandbox_workspace_write.network_access=false",
         "-c", f'web_search="{search}"',
     ]  # fmt: skip
-    if not cfg.get("codexUserConfig"):
+    if cfg.get("codexUserConfig") is not True:
         # Codex has no tool allow-list and never asks here, so leave out the user's
         # config.toml and with it every MCP server it configures.
         args.append("--ignore-user-config")

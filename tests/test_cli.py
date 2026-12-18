@@ -343,6 +343,12 @@ echo demo > sketches/01-demo/REVEAL.md
     assert "codex resume demo-id" in capsys.readouterr().out
 
 
+@pytest.mark.parametrize("value", ["false", "true", 1])
+def test_non_boolean_values_cannot_enable_codex_user_config(value: object) -> None:
+    args = cli.codex_command({**cli.DEFAULTS, "codexUserConfig": value}, "go")
+    assert "--ignore-user-config" in args
+
+
 def test_headless_codex_loads_the_users_config_only_when_asked() -> None:
     args = cli.codex_command(dict(cli.DEFAULTS), "go")
     assert "--ignore-user-config" in args  # so none of the user's MCP servers are loaded

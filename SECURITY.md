@@ -31,7 +31,7 @@ Know what that means before you schedule it.
   worktree with workspace-write, no approval prompts and shell networking
   disabled. Codex has no tool allow-list, so the helper passes
   `--ignore-user-config`: your Codex `config.toml` and the MCP servers in it
-  are not loaded. `codexUserConfig` loads them; the agent can then call any
+  are not loaded. Only `"codexUserConfig": true` loads them. The agent can then call any
   of their tools, write tools included, without asking. Plugins and
   connectors installed in Codex are outside what this flag covers, so check
   them before an unattended run.
