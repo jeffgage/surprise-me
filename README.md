@@ -1,6 +1,8 @@
 # surprise-me
 
-Serendipity for a software project. On a schedule, your coding agent spends about 30 minutes alone with the project and builds something you hadn't thought of. It works on its own branch in a throwaway git worktree and leaves a one-page reveal. Then you talk it over in the session that made it, and how it landed shapes the next surprise.
+Serendipity for a software project. Your coding agent spends a few minutes alone with the project and builds something you hadn't thought of. It works on its own branch in a throwaway git worktree and leaves a one-page reveal. Then you talk it over in the session that made it, and how it landed shapes the next surprise.
+
+Ask for a surprise whenever you want one, or put it on a schedule. One usually takes 5 to 12 minutes; the agent's budget is 30.
 
 Inspired by [Advent Agent](https://github.com/DeskMenace/Advent-Agent), with gifts swapped for project surprises. It works with Claude Code and Codex through the same plugin, with two skills plus a small stdlib-only Python helper.
 
@@ -118,7 +120,7 @@ With Claude Code, `surprise run` bills your subscription by default. It hides `A
 | key | default | meaning |
 |---|---|---|
 | `baseBranch` | `main` | where surprises branch from |
-| `minutes` | 30 | the time budget the brief gives |
+| `minutes` | 30 | the time budget the brief gives; most runs finish well inside it |
 | `hardStopMinutes` | 45 | headless only: hard stop |
 | `usdCap` | 5 | headless Claude only: `--max-budget-usd` (an estimate on a subscription) |
 | `model` | `null` | headless only: `--model` (leave unset when switching agents) |
