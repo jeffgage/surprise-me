@@ -17,6 +17,5 @@ change the plan here, not in your head.
 
 ## Later
 
-- Several candidate surprises per run, judged before one is built.
 - Targets beyond the first, with per-target library entries.
 - A second maintainer's reactions: does the library travel to a project it wasn't written for?
